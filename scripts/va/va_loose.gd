@@ -15,7 +15,7 @@ const FACING_YAW_DEG := 180.0
 
 static var _cache: Dictionary = {} ## folder path -> VaPack.Model (null = not readable)
 static var _index: Dictionary = {} ## "<game path>" -> { lower-case vehicle name -> folder path }
-static var _index_for: String = "\u0000"
+static var _index_for: String = "<unset>"
 
 ## <game path>/assets/vehicle (folders matched case-insensitively), or "" when it is not there.
 static func vehicle_dir() -> String:
@@ -37,7 +37,7 @@ static func vehicle_dir() -> String:
 static func invalidate() -> void:
 	_cache.clear()
 	_index.clear()
-	_index_for = "\u0000"
+	_index_for = "<unset>"
 
 ## Every va_* folder that has a .type file: lower-case name -> folder.
 static func folders() -> Dictionary:
