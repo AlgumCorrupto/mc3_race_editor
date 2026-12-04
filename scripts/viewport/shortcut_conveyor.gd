@@ -8,7 +8,7 @@ extends Node3D
 ## All edges share ONE MultiMesh; the motion is done in resources/shaders/shortcut_conveyor.gdshader
 ## (TIME based), so nothing runs per frame on the CPU and the arrows keep flowing across rebuilds.
 
-const ARROW_SIZE := 5.0 ## width and length of one arrow, world units
+const ARROW_SIZE := 6.0 ## width and length of one arrow quad, world units (the arrow fills 80% of it, the rest is its outline)
 const SPACING := 14.0 ## distance between two arrows of the same edge (the real spacing is evened out per edge)
 const LIFT := 1.0 ## above the edge's ends, same as the old polyline
 

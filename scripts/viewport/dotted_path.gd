@@ -8,7 +8,7 @@ extends Node3D
 ## Usage (RaceRenderer): add_path() for every shortcut while drawing, then build() once.
 ## All paths share one mesh. This is not the AI path edge effect, see ShortcutConveyor for that.
 
-const WIDTH := 2.0 ## width of the ribbon, world units (dot size; keep WIDTH : shader `period` = 1 : 2 for round dots)
+const WIDTH := 2.8 ## width of the ribbon, world units (dot size + room for the outline; keep WIDTH : shader `period` = 1 : 2 for round dots)
 const LIFT := 1.0 ## above the nodes, same as the old polyline
 const MAX_MITER := 2.0 ## sharp corners are never widened more than this
 
