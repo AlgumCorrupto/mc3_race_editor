@@ -205,7 +205,7 @@ func _rebuild_tree() -> void:
 			mi.set_text(0, mode)
 			mi.set_selectable(0, false)
 			mi.set_selectable(1, false)
-			mi.set_custom_color(0, Color(0.7, 0.8, 1.0))
+			mi.set_custom_color(0, MonokaiTheme.BLUE)
 			mode_items[mode] = mi
 		var dkey := mode + "\\" + str(e["difficulty"]).to_lower()
 		if not diff_items.has(dkey):
@@ -213,14 +213,14 @@ func _rebuild_tree() -> void:
 			di.set_text(0, str(e["difficulty"]).to_lower())
 			di.set_selectable(0, false)
 			di.set_selectable(1, false)
-			di.set_custom_color(0, Color(0.8, 0.8, 0.8))
+			di.set_custom_color(0, MonokaiTheme.SUBTEXT)
 			diff_items[dkey] = di
 		var it := _tree.create_item(diff_items[dkey])
 		it.set_text(0, str(e["name"]))
 		it.set_text(1, str(e["purpose"]))
 		it.set_metadata(0, e)
 		if not e["has_info"]:
-			it.set_custom_color(0, Color(1, 0.8, 0.4))
+			it.set_custom_color(0, MonokaiTheme.YELLOW)
 			it.set_tooltip_text(0, "Listed in the .loc but has no .locinf block")
 	# with a filter, open everything; otherwise keep it compact
 	if needle != "":
@@ -327,26 +327,26 @@ func _params() -> Dictionary:
 func _refresh() -> void:
 	var can_export := true
 	var msg := ""
-	var color := Color(0.6, 0.9, 0.6)
+	var color := MonokaiTheme.GREEN
 	var city := _city_id()
 	var n := _name.text.strip_edges()
 	var valid := _valid_name(n)
 	if _race_dir == "":
 		can_export = false
 		msg = "The game's race folder (assets/tune/race) was not found. Set the game path in Options > Settings."
-		color = Color(1, 0.6, 0.5)
+		color = MonokaiTheme.RED
 	elif city == "" or LocFile.loc_path(_race_dir, city) == "" or LocFile.locinf_path(_race_dir, city) == "":
 		can_export = false
 		msg = "%s.loc / %s.locinf were not found in the race folder." % [city, city]
-		color = Color(1, 0.6, 0.5)
+		color = MonokaiTheme.RED
 	elif not valid:
 		can_export = false
 		msg = "Enter a race name (no spaces or path characters)."
-		color = Color(1, 0.8, 0.4)
+		color = MonokaiTheme.YELLOW
 	elif city != _race.info.city:
 		can_export = false
 		msg = "Browsing %s. Exports go to the open race's city (%s): select it to export." % [city, _race.info.city]
-		color = Color(1, 0.8, 0.4)
+		color = MonokaiTheme.YELLOW
 	else:
 		var e := _find_entry(_mode_text(), _difficulty_text(), n)
 		if e.is_empty():
@@ -354,7 +354,7 @@ func _refresh() -> void:
 		else:
 			msg = "%s is already listed: export edits its entry in %s.loc / %s.locinf and overwrites its .rac." % [
 				e["path"], city, city]
-			color = Color(1, 0.8, 0.4)
+			color = MonokaiTheme.YELLOW
 	var rac := _rac_file(city, _mode_text(), _difficulty_text(), n) if valid else ""
 	_target.text = "Export writes %s/%s/%s/%s.rac + .rinf%s" % [city, _mode_text(), _difficulty_text(), n,
 		"" if rac != "" else "  (no .rac there yet: nothing to import)"] if valid else ""

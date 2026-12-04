@@ -38,6 +38,7 @@ var _after_discard: Callable
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	MonokaiTheme.apply(get_window())
 	_apply_ui_scale()
 	Settings.changed.connect(_apply_ui_scale)
 	Settings.ui_scale_changed.connect(_apply_ui_scale)

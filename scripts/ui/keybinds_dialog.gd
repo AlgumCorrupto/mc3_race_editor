@@ -23,8 +23,8 @@ func _ready() -> void:
 			ci.set_text(0, cat)
 			ci.set_selectable(0, false)
 			ci.set_selectable(1, false)
-			ci.set_custom_bg_color(0, Color(1, 1, 1, 0.08))
-			ci.set_custom_bg_color(1, Color(1, 1, 1, 0.08))
+			ci.set_custom_bg_color(0, MonokaiTheme.SURFACE0)
+			ci.set_custom_bg_color(1, MonokaiTheme.SURFACE0)
 			cats[cat] = ci
 		var it := tree.create_item(cats[cat])
 		it.set_text(0, row[1])

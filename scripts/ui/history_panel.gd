@@ -14,6 +14,6 @@ func _refresh() -> void:
 		add_item(d)
 	for d in Editor.history.redo_descriptions():
 		var i := add_item(d)
-		set_item_custom_fg_color(i, Color(1, 1, 1, 0.35))
+		set_item_custom_fg_color(i, MonokaiTheme.OVERLAY2)
 	if item_count > 0:
 		ensure_current_is_visible()

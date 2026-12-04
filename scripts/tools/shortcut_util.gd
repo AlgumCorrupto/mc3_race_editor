@@ -5,10 +5,56 @@ extends RefCounted
 
 const NODE_PICK_PX := 16.0 ## how close (control pixels) the cursor must be to a node / segment
 const COL_NODE := Color(1.0, 0.6, 1.0, 0.9) ## handle of a node of a shortcut
-const COL_NODE_SEL := Color(1.0, 0.9, 0.1) ## ... of the selected shortcut
+const COL_NODE_SEL := MonokaiTheme.YELLOW ## ... of the selected shortcut
 const COL_DEL := Color(1.0, 0.3, 0.3) ## what a click would delete
 const COL_OK := Color(0.4, 1.0, 0.5) ## what a click would use
 const COL_SAME := Color(0.7, 0.7, 0.7, 0.8) ## hovered, but it cannot be used
+const SNAP_PX := 24.0 ## a dragged / added node snaps to an intersection this close to the cursor (control pixels)
+
+## The intersection nearest to the cursor on screen (within SNAP_PX), or {}: { "id", "position" }. Ids in `exclude` are
+## skipped. Same candidates as the Shortcut tool: street / freeway intersections of the traffic network, else the
+## <city>.override ellipses when there is no traffic network.
+static func nearest_intersection(vp: RaceViewport, pos: Vector2, exclude: PackedInt32Array = PackedInt32Array()) -> Dictionary:
+	var cam := vp.camera
+	var mouse := vp.viewport_pos(pos)
+	var max_px := SNAP_PX * vp.pixel_scale()
+	var best := {}
+	var best_d := max_px * max_px
+	var aib := Editor.aib
+	if aib != null:
+		for r in aib.roads:
+			if not r.is_intersection() or exclude.has(r.index):
+				continue
+			var p := r.effective_position()
+			if cam.is_position_behind(p):
+				continue
+			var d := cam.unproject_position(p).distance_squared_to(mouse)
+			if d < best_d:
+				best_d = d
+				best = {"id": r.index, "position": p}
+	else:
+		for e in Editor.intersections:
+			if exclude.has(e.id) or cam.is_position_behind(e.position):
+				continue
+			var d := cam.unproject_position(e.position).distance_squared_to(mouse)
+			if d < best_d:
+				best_d = d
+				best = {"id": e.id, "position": e.position}
+	return best
+
+## The shortcut `node` belongs to and its index there: { "sc", "index" } or {}.
+static func owner_of(node: ShortcutData.ShortcutNode) -> Dictionary:
+	for sc in Editor.race.shortcuts:
+		var i := sc.nodes.find(node)
+		if i >= 0:
+			return {"sc": sc, "index": i}
+	return {}
+
+## The mark of an intersection a node would snap to.
+static func snap_lines(p: Vector3, pos: PackedVector3Array, col: PackedColorArray) -> void:
+	add_ring(pos, col, p, 9.0, COL_OK, 16)
+	add_ring(pos, col, p, 5.0, COL_OK, 12)
+	add_line(pos, col, p, p + Vector3.UP * 14.0, COL_OK)
 
 ## The node of any shortcut nearest to the cursor on screen (within NODE_PICK_PX), or {}:
 ## { "sc", "index", "node", "d" }.

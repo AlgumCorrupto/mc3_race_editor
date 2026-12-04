@@ -41,11 +41,11 @@ void fragment() {
 	float dist = length(p - CAMERA_POSITION_WORLD.xz);
 	float fade = 1.0 - smoothstep(fade_distance * 0.4, fade_distance, dist);
 
-	vec3 col = vec3(0.6);
+	vec3 col = vec3(0.533); // Monokai subtext (#c1c0c0), linear
 	float a = max(minor * 0.22, major * 0.45);
-	col = mix(col, vec3(0.95, 0.30, 0.30), ax_x);
+	col = mix(col, vec3(1.0, 0.12, 0.246), ax_x);
 	a = max(a, ax_x * 0.8);
-	col = mix(col, vec3(0.30, 0.50, 0.95), ax_z);
+	col = mix(col, vec3(0.188, 0.716, 0.807), ax_z);
 	a = max(a, ax_z * 0.8);
 
 	ALBEDO = col;
@@ -98,7 +98,7 @@ func _ready() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.13, 0.14, 0.17)
+	env.background_color = MonokaiTheme.MANTLE
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.7, 0.7, 0.75)
 	var we := WorldEnvironment.new()

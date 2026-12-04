@@ -26,13 +26,13 @@ const LINK_HIT := 8.0
 const X_HIT := 9.0 ## radius of the little x that removes one event
 const CURVE_STEPS := 20
 
-const COL_TIMER := Color(0.4, 0.85, 0.95)
-const COL_LINE := Color(1.0, 0.55, 0.1) ## RaceRenderer.COL_TRIGGER
-const COL_AMBIENT := Color(0.72, 0.55, 1.0) ## RaceRenderer.COL_AMBIENT
-const COL_OTHER := Color(0.6, 0.78, 0.6)
-const COL_BAD := Color(1.0, 0.38, 0.32)
-const COL_WARN := Color(1.0, 0.75, 0.25)
-const COL_SEL := Color(1.0, 0.9, 0.1)
+const COL_TIMER := MonokaiTheme.BLUE
+const COL_LINE := MonokaiTheme.ORANGE ## RaceRenderer.COL_TRIGGER
+const COL_AMBIENT := MonokaiTheme.MAGENTA ## RaceRenderer.COL_AMBIENT
+const COL_OTHER := MonokaiTheme.CYAN
+const COL_BAD := MonokaiTheme.RED
+const COL_WARN := MonokaiTheme.ORANGE
+const COL_SEL := MonokaiTheme.YELLOW
 
 const K_HEADER := &"header"
 const K_TRIGGER := &"trigger"
@@ -175,7 +175,7 @@ func _x_center(r: Row) -> Vector2:
 	return Vector2(rc.end.x - 14.0, rc.position.y + rc.size.y * 0.5)
 
 func _draw_x(c: Vector2, strong: bool) -> void:
-	draw_circle(c, 7.0, Color(0.12, 0.06, 0.06, 0.92))
+	draw_circle(c, 7.0, Color(MonokaiTheme.CRUST, 0.92))
 	draw_arc(c, 7.0, 0.0, TAU, 16, Color(COL_BAD, 0.95 if strong else 0.6), 1.2, true)
 	var d := 2.6
 	draw_line(c + Vector2(-d, -d), c + Vector2(d, d), COL_BAD, 1.6)
@@ -444,7 +444,7 @@ func _draw() -> void:
 	_font = get_theme_default_font()
 	_fs = get_theme_default_font_size()
 	var text_col := get_theme_color("font_color", "Label")
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.16))
+	draw_rect(Rect2(Vector2.ZERO, size), MonokaiTheme.MANTLE)
 
 	var any_trigger := false
 	for r in _rows:
@@ -531,7 +531,7 @@ func _draw_card(r: Row, rc: Rect2) -> void:
 	draw_rect(rc, border, false, 2.0 if selected or (drop and hover) else 1.0)
 	var p := _port(r)
 	draw_circle(p, PORT_R + (2.0 if (hover or drop) else 0.0), r.color)
-	draw_arc(p, PORT_R + 2.0, 0.0, TAU, 16, Color(0, 0, 0, 0.5), 1.0)
+	draw_arc(p, PORT_R + 2.0, 0.0, TAU, 16, Color(MonokaiTheme.CRUST, 0.8), 1.0)
 
 func _draw_header(r: Row, rc: Rect2, text_col: Color) -> void:
 	var x := rc.position.x

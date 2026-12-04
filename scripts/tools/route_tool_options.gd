@@ -110,7 +110,7 @@ func _refresh() -> void:
 		for sib in RouteView.outgoing(opp, e.from):
 			total += sib.probability
 		_total.text = "(edges from here add up to %.2f)" % total
-		_total.modulate = Color(1, 1, 1, 0.65) if absf(total - 1.0) < 0.001 else Color(1.0, 0.7, 0.3)
+		_total.modulate = Color(1, 1, 1, 0.65) if absf(total - 1.0) < 0.001 else MonokaiTheme.ORANGE
 
 func _picker_index_of(route_id: int) -> int:
 	for i in _picker.item_count:

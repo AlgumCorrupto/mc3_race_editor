@@ -125,6 +125,90 @@ static func insert_node(sc: ShortcutData, index: int, position: Vector3) -> Shor
 	Editor.history.execute(ArrayInsertCommand.new(sc.nodes, n, index, "Add shortcut node"))
 	return n
 
+## Why node `index` of `sc` cannot become an intersection of the route ("" = it can): only an inner node can (the
+## first / last one already sits on the source / destination road), and the road must not be one of those two.
+static func split_problem(sc: ShortcutData, index: int, road_id: int) -> String:
+	if index <= 0 or index >= sc.nodes.size() - 1:
+		return "Only an inner node can split a shortcut: the first and last node already sit on its source / destination road."
+	if road_id < 0:
+		return "No intersection to split at."
+	if road_id == sc.source_intersection or road_id == sc.destination_intersection:
+		return "The shortcut already starts / ends on road %d." % road_id
+	return ""
+
+## Divide `sc` in two at its inner node `index`, which sits on road `road_id` (ONE undo step):
+##  - `sc` keeps the nodes up to and including that node and now ends on `road_id`,
+##  - a NEW shortcut (appended last, so no existing edge's shortcut index shifts) runs from `road_id` to the old
+##    destination, starting with a copy of that node and keeping the remaining nodes,
+##  - every route edge that followed `sc` (in the shared route and in every opponent's ramification) now ends on a
+##    waypoint on `road_id` (existing one reused, else added) and a second edge from there to the old end follows
+##    the new shortcut. Probabilities stay as they were; the new leg is the first edge leaving a new waypoint (1.0).
+## A shortcut no edge follows is only divided (no waypoint is added: it would hang off the route unconnected).
+## Returns the new shortcut, or null if it cannot be split (split_problem). `last_split_edges` = edges that were divided.
+static var last_split_edges: int = 0
+
+static func split_at(sc: ShortcutData, index: int, road_id: int) -> ShortcutData:
+	last_split_edges = 0
+	if split_problem(sc, index, road_id) != "":
+		return null
+	var race := Editor.race
+	var idx := race.shortcuts.find(sc)
+	if idx < 0:
+		return null
+	var mid := sc.nodes[index]
+	var head: Array[ShortcutData.ShortcutNode] = []
+	var tail: Array[ShortcutData.ShortcutNode] = []
+	for i in sc.nodes.size():
+		if i <= index:
+			head.append(sc.nodes[i])
+		if i >= index:
+			if i == index:
+				var copy := ShortcutData.ShortcutNode.new()
+				copy.position = mid.position
+				copy.width = mid.width
+				copy.rest = mid.rest
+				tail.append(copy)
+			else:
+				tail.append(sc.nodes[i])
+	var second := ShortcutData.new()
+	second.source_intersection = road_id
+	second.destination_intersection = sc.destination_intersection
+	second.nodes = tail
+	var old_dest := sc.destination_intersection
+	Editor.history.begin_group("Split shortcut at intersection")
+	_set_shortcut(sc, &"nodes", head, "Split shortcut")
+	_set_shortcut(sc, &"destination_intersection", road_id, "Split shortcut")
+	Editor.history.execute(ArrayInsertCommand.new(race.shortcuts, second, race.shortcuts.size(), "Add shortcut"))
+	var second_idx := race.shortcuts.size() - 1
+	var holders: Array[OpponentData] = [race.shared_opponent]
+	holders.append_array(race.opponents)
+	for h in holders:
+		var affected: Array[RouteEdge] = []
+		for e in h.route.edges:
+			if e.shortcut == idx:
+				affected.append(e)
+		if affected.is_empty():
+			continue
+		var wp := RouteActions.add_waypoint(h, road_id)
+		for e in affected:
+			var old_to := e.to
+			_set_shortcut(e, &"to", wp, "Edge ends on the new waypoint")
+			var have_leg := false
+			for o in RouteView.edges(h):
+				if o.from == wp and o.to == old_to and o.shortcut == second_idx:
+					have_leg = true # the shared route already has this leg: an override of it is not needed
+					break
+			if not have_leg:
+				RouteActions.connect_waypoints(h, wp, old_to, second_idx, RouteView.is_shared(h))
+			last_split_edges += 1
+	Editor.history.end_group()
+	return second
+
+static func _set_shortcut(target: Object, prop: StringName, value: Variant, label: String) -> void:
+	var cmd := SetPropertyCommand.new(target, prop, value, label)
+	cmd.merge_key = "" # never merges into a neighbouring edit
+	Editor.history.execute(cmd)
+
 ## Delete a whole shortcut (ONE undo step). Route edges refer to shortcuts by their INDEX in
 ## RaceData.shortcuts, so every route (the shared one and every opponent's ramification):
 ##   - edges that follow this shortcut are removed (they only existed to drive it),

@@ -39,7 +39,7 @@ func _ready() -> void:
 		_tool.refresh_draft())
 	add_child(pck)
 	_note = Label.new()
-	_note.modulate = Color(1.0, 0.75, 0.25, 0.9)
+	_note.modulate = Color(MonokaiTheme.YELLOW, 0.9)
 	add_child(_note)
 	_update_note()
 

@@ -28,7 +28,7 @@ func _ready() -> void:
 	pck.loaded.connect(_reload_models)
 	add_child(pck)
 	_note = Label.new()
-	_note.modulate = Color(1.0, 0.75, 0.25, 0.9)
+	_note.modulate = Color(MonokaiTheme.YELLOW, 0.9)
 	_note.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_note)
 	_speed = _spin("Speed", "Path speed: the speed value of the vehicle's Properties line.", 0.0, 200.0, 0.5, _on_speed)

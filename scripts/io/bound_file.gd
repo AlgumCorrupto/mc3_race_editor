@@ -17,11 +17,20 @@ const MATERIAL_NAMES := {
 }
 
 const MATERIAL_COLORS := {
-	0: Color(0.55, 0.55, 0.55), 1: Color(0.45, 0.40, 0.35), 2: Color(0.60, 0.50, 0.40),
-	3: Color(1.00, 0.00, 0.00), 4: Color(0.55, 0.40, 0.25), 8: Color(0.30, 0.60, 0.25),
-	11: Color(0.70, 0.60, 0.80), 13: Color(0.60, 0.70, 0.80), 16: Color(0.50, 0.30, 0.20),
-	17: Color(0.32, 0.32, 0.36), 20: Color(0.30, 0.40, 0.30), 21: Color(0.65, 0.65, 0.62),
-	25: Color(0.75, 0.70, 0.65), 26: Color(0.20, 0.40, 0.85),
+	0:  Color("#727072"), # default     - overlay0
+	1:  Color("#5b595c"), # alley       - surface2
+	2:  Color("#939293"), # cobblestone - overlay2
+	3:  Color("#ff6188"), # death       - red
+	4:  Color("#fc9867"), # dirt        - orange
+	8:  Color("#a9dc76"), # grass       - green
+	11: Color("#ab9df2"), # interior    - magenta
+	13: Color("#78dce8"), # metal       - blue
+	16: Color("#ffd866"), # railroad    - yellow
+	17: Color("#4e4c4f"), # road        - surface1
+	20: Color("#91dcaf"), # sewer       - cyan
+	21: Color("#c1c0c0"), # sidewalk    - subtext
+	25: Color("#fcfcfa"), # wall        - text
+	26: Color("#78dce8"), # water       - blue
 }
 
 static func material_color(id: int) -> Color:

@@ -11,7 +11,7 @@ const ROAD_COLORS := {
 	4: Color(0.45, 0.75, 1.00), 5: Color(0.75, 0.55, 1.00),
 }
 const COL_EDGE := Color(0.65, 0.75, 0.85, 0.55)
-const COL_SEL := Color(1.0, 0.9, 0.1)
+const COL_SEL := MonokaiTheme.YELLOW
 
 var _lanes: MeshInstance3D
 var _graph: MeshInstance3D

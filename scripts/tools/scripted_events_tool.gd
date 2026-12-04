@@ -36,7 +36,7 @@ const CONTROLLED_AMBIENT := &"controlled_ambient"
 const CONTROLLED_TRAIN := &"controlled_train"
 const CONNECT := &"connect"
 
-const COL_DRAFT := Color(1.0, 0.55, 0.1) ## same orange as the finished trigger lines (RaceRenderer.COL_TRIGGER)
+const COL_DRAFT := MonokaiTheme.ORANGE ## same orange as the finished trigger lines (RaceRenderer.COL_TRIGGER)
 const POST_HEIGHT := 4.0 ## the vertical posts at the two ends, like the finished lines
 
 var _vp: RaceViewport
@@ -50,7 +50,7 @@ var _live: MeshInstance3D ## rubber band / cursor mark: updated on every mouse m
 
 # Controlled ambient settings (row 3) and the one being placed. The draft lives here, not in the race: nothing is
 # stored until it is finished.
-const COL_AMBIENT := Color(0.72, 0.55, 1.0) ## same as RaceRenderer.COL_AMBIENT
+const COL_AMBIENT := MonokaiTheme.MAGENTA ## same as RaceRenderer.COL_AMBIENT
 const COL_TRAM := Color(1.0, 0.7, 0.3) ## same as RaceRenderer.COL_TRAIN
 const AIM_DEADZONE := 4.0 ## pixels before a press on the vehicle counts as a drag
 const DOUBLE_CLICK_PX := 6.0 ## a double click finishes the path only when both clicks are this close

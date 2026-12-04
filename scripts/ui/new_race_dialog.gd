@@ -84,7 +84,7 @@ func _build() -> void:
 	_warn.text = "Game path not set: city data (roads, collision) can't load until you set it in Options > Settings."
 	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_warn.custom_minimum_size.x = 400
-	_warn.modulate = Color(1, 0.8, 0.4)
+	_warn.modulate = MonokaiTheme.YELLOW
 	box.add_child(_warn)
 
 func _on_mode_changed(idx: int) -> void:

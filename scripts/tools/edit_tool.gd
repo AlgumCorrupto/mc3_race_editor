@@ -75,6 +75,7 @@ var _trig_b0 := Vector3.ZERO ## move line: line_b at the press
 var _ambient = null ## the ControlledAmbient or ControlledTrain being moved / turned / sped up (both have position, direction, speed)
 var _amb_node: ControlledAmbient.PathNode ## path node being dragged
 var _sc_node: ShortcutData.ShortcutNode ## shortcut node being dragged
+var _sc_snap := {} ## shortcut node drag: intersection { "id", "position" } the node is snapped to right now, or {}
 var _amb_press := Vector2.ZERO ## ambient move / rotate: cursor position at the press
 var _amb_dragged := false ## ambient move / rotate: the cursor left the dead zone
 var _amb_p0 := Vector3.ZERO ## ambient move: cursor on the plane of the vehicle at the press
@@ -513,12 +514,16 @@ func _press_shortcut(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 				return false
 			var sc2: ShortcutData = seg["sc"]
 			var at := int(seg["index"]) + 1
-			var n := ShortcutActions.insert_node(sc2, at, seg["position"])
+			var snap := {} if mb.alt_pressed else ShortcutUtil.nearest_intersection(vp, mb.position, _snap_exclude(sc2))
+			var at_pos: Vector3 = seg["position"] if snap.is_empty() else snap["position"]
+			var n := ShortcutActions.insert_node(sc2, at, at_pos)
 			if n == null:
 				return true
 			Editor.select([sc2])
 			Editor.notify("Added node %d to shortcut %d." % [at, Editor.race.shortcuts.find(sc2)])
 			_begin_shortcut_node_drag(n) # grab it right away: click-drag on a segment pulls out a new node
+			_sc_snap = snap # on an intersection: letting go splits the shortcut there
+			_update_live()
 			return true
 		DELETE_NODE:
 			var nh := ShortcutUtil.nearest_node(vp, mb.position)
@@ -563,7 +568,47 @@ func _press_shortcut(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 			return true
 	return false
 
+## Roads a node of `sc` must not snap to: its own source / destination (it already ends there).
+func _snap_exclude(sc: ShortcutData) -> PackedInt32Array:
+	return PackedInt32Array([sc.source_intersection, sc.destination_intersection])
+
+## The intersection the dragged shortcut node snaps to at cursor `pos`, or {}. Only inner nodes snap (the end nodes
+## belong to their road); Alt turns snapping off.
+func _sc_snap_at(vp: RaceViewport, mm: InputEventMouseMotion) -> Dictionary:
+	if mm.alt_pressed or _sc_node == null:
+		return {}
+	var own := ShortcutUtil.owner_of(_sc_node)
+	if own.is_empty():
+		return {}
+	var sc: ShortcutData = own["sc"]
+	var i := int(own["index"])
+	if i <= 0 or i >= sc.nodes.size() - 1:
+		return {}
+	return ShortcutUtil.nearest_intersection(vp, mm.position, _snap_exclude(sc))
+
+## Let go of a shortcut node that sits on an intersection: the shortcut is divided there and the intersection becomes a
+## waypoint (ShortcutActions.split_at). Must run inside the drag's history group.
+func _split_at_snap(snap: Dictionary) -> void:
+	var own := ShortcutUtil.owner_of(_sc_node)
+	if own.is_empty():
+		return
+	var sc: ShortcutData = own["sc"]
+	var i := int(own["index"])
+	var road := int(snap["id"])
+	var was := Editor.race.shortcuts.find(sc)
+	var second := ShortcutActions.split_at(sc, i, road)
+	if second == null:
+		return
+	Editor.select([sc])
+	var msg := "Split shortcut %d at road %d: it now ends there, and the new shortcut %d continues to %s." % [was, road, Editor.race.shortcuts.find(second), "the end of the route" if second.destination_intersection < 0 else "road %d" % second.destination_intersection]
+	if ShortcutActions.last_split_edges > 0:
+		msg += " Road %d is a waypoint of the AI route now (%d edge(s) divided)." % [road, ShortcutActions.last_split_edges]
+	else:
+		msg += " No AI route edge followed it, so no waypoint was added."
+	Editor.notify(msg)
+
 func _begin_shortcut_node_drag(node: ShortcutData.ShortcutNode) -> void:
+	_sc_snap = {}
 	_sc_node = node
 	_mode = Drag.SHORTCUT_NODE
 	_drag = DragEdit.new("Move shortcut node")
@@ -802,9 +847,17 @@ func _motion(vp: RaceViewport, mm: InputEventMouseMotion) -> bool:
 			return true
 		Drag.SHORTCUT_NODE:
 			# Same ray the shortcut tool places its points with, so the node sits exactly under the cursor.
-			var gn := vp.pick_placement(mm.position, _sc_node.position.y)
-			if not gn.is_empty():
-				_drag.apply(_idx, gn["position"])
+			# Close to an intersection the node jumps onto it (release = split there); Alt: no snapping.
+			var sn := _sc_snap_at(vp, mm)
+			if not sn.is_empty():
+				_drag.apply(_idx, sn["position"])
+			else:
+				var gn := vp.pick_placement(mm.position, _sc_node.position.y)
+				if not gn.is_empty():
+					_drag.apply(_idx, gn["position"])
+			if int(sn.get("id", -2)) != int(_sc_snap.get("id", -2)):
+				_sc_snap = sn
+				_update_live()
 			return true
 		Drag.MOVE_TRIGGER_END:
 			var ge := vp.pick_placement(mm.position, (_trigger.get(_trigger_end) as Vector3).y)
@@ -911,8 +964,15 @@ func _motion(vp: RaceViewport, mm: InputEventMouseMotion) -> bool:
 func _release() -> bool:
 	if _mode == Drag.NONE:
 		return false
+	var snap := _sc_snap
+	var split := _mode == Drag.SHORTCUT_NODE and not snap.is_empty() and _sc_node != null
+	if split:
+		Editor.history.begin_group("Move shortcut node") # the move and the split are ONE undo step
 	if _drag != null:
 		_drag.commit() # null: a click on an edge that was never dragged
+	if split:
+		_split_at_snap(snap)
+		Editor.history.end_group()
 	_mode = Drag.NONE
 	_drag = null
 	_cp = null
@@ -924,6 +984,7 @@ func _release() -> bool:
 	_ambient = null
 	_amb_node = null
 	_sc_node = null
+	_sc_snap = {}
 	_update_live()
 	return true
 
@@ -941,6 +1002,7 @@ func _cancel_drag() -> void:
 	_ambient = null
 	_amb_node = null
 	_sc_node = null
+	_sc_snap = {}
 	_update_live()
 
 # ------------------------------------------------- prop spline hover marks
@@ -999,7 +1061,7 @@ func _update_live() -> void:
 		_free_live()
 		return
 	if _live == null or not is_instance_valid(_live):
-		if _hover.is_empty() and _amb_hover.is_empty():
+		if _hover.is_empty() and _amb_hover.is_empty() and _sc_snap.is_empty():
 			return
 		_live = MeshInstance3D.new()
 		_live.mesh = ImmediateMesh.new()
@@ -1007,7 +1069,7 @@ func _update_live() -> void:
 		_vp.viewport.add_child(_live)
 	var m := _live.mesh as ImmediateMesh
 	m.clear_surfaces()
-	if _hover.is_empty() and _amb_hover.is_empty():
+	if _hover.is_empty() and _amb_hover.is_empty() and _sc_snap.is_empty():
 		return
 	var pos := PackedVector3Array()
 	var col := PackedColorArray()
@@ -1016,6 +1078,8 @@ func _update_live() -> void:
 		AmbientUtil.hover_lines(_amb_hover, AmbientUtil.COL_OK, pos, col)
 	elif _kind == Kind.SHORTCUT:
 		ShortcutUtil.hover_lines(_hover, subtool, pos, col)
+		if not _sc_snap.is_empty():
+			ShortcutUtil.snap_lines(_sc_snap["position"], pos, col)
 	else:
 		PropSplineUtil.hover_lines(_hover, PropSplineUtil.COL_DEL if del else PropSplineUtil.COL_OK, del, pos, col)
 	if pos.is_empty():

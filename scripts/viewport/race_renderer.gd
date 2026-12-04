@@ -14,19 +14,19 @@ const CP_LABEL_HEIGHT := 0.25 ## fraction of the cylinder height (0 = its base, 
 const CP_LABEL_EDGE_MARGIN := 24.0 ## px from the view border when stuck to it
 const CP_LABEL_FADE_START := 50.0 ## world units from the camera: fully visible closer than this
 const CP_LABEL_FADE_END := 100.0 ## ... fully hidden from this distance on
-const COL_SEL := Color(1.0, 0.9, 0.1)
+const COL_SEL := MonokaiTheme.YELLOW
 const COL_START := Color(0.2, 1.0, 0.3)
 ## The model inside a checkpoint (CheckpointStyle.create_marker), sized and placed relative to the ring radius.
 const CP_MARKER_SIZE := 1.2 ## longest side of the model, in radii
 const CP_MARKER_HEIGHT := 0.7 ## height of the model's centre above the checkpoint's base, in radii
-const COL_TRIGGER := Color(1.0, 0.55, 0.1)
+const COL_TRIGGER := MonokaiTheme.ORANGE
 const TRIGGER_HEIGHT := 4.0 ## height of the plane drawn for a trigger line
 const VEHICLE_VISIBLE_M := 900.0 ## ambient vehicle meshes further than this from the camera are skipped
 const COL_SHORTCUT := Color(0.9, 0.3, 1.0) ## base purple (route edges that follow a shortcut); each shortcut draws its own shade
 const COL_OPP := Color(1.0, 0.3, 0.3)
 const COL_PROP := Color(0.35, 0.8, 1.0)
 const COL_SPLINE := Color(0.3, 1.0, 0.7)
-const COL_AMBIENT := Color(0.72, 0.55, 1.0) ## controlled ambients (traffic vehicle + its path)
+const COL_AMBIENT := MonokaiTheme.MAGENTA ## controlled ambients (traffic vehicle + its path)
 const COL_TRAIN := Color(1.0, 0.7, 0.3) ## controlled trams
 ## Half sizes of the placeholder box shown for a prop whose pack has no geometry (or is not found).
 const PROP_BOX := Vector3(2.0, 2.0, 2.0)

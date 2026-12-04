@@ -242,6 +242,7 @@ from a waypoint on the shortcut's source road to one on its destination road.
   distance on screen, 16 px, like intersections; every action is one undo step, and while a shortcut is selected every node of every shortcut
   gets a handle, the selected shortcut's in yellow). The Shortcut tool itself only has **New** and **Start**:
   * **Move**: drag a node (snaps to the bound unless "Snap to bound" is off). Esc cancels the drag. Pressing on a node also selects its shortcut (select any shortcut first to bring up these subtools).
+    **Snap to intersection**: drag an inner node (or pull out a new one with Add node) near a street / freeway intersection and it jumps onto it (a green ring shows it; hold Alt to turn this off). Letting go there **divides the shortcut in two**: the first part now ends on that intersection, a new shortcut continues from it to the old destination, and the intersection becomes a waypoint of the AI route (the edges that followed the shortcut are divided too, probabilities kept). One undo step. A shortcut no route edge follows is only divided. End nodes never snap (they belong to their road).
   * **Add node**: click a segment: a node is inserted on it at the point you clicked (the shape does not change yet; drag it with Move). It copies
     width / trailing fields from the node before it.
   * **Delete node**: click a node: it is removed and its two neighbours are joined by one segment. The first and last node cannot be deleted
@@ -253,7 +254,7 @@ from a waypoint on the shortcut's source road to one on its destination road.
     the other edges leaving the same waypoint keep their probabilities (the row's total turns orange when it no longer adds up to 1: Normalize).
     Undo brings back the shortcut, its edges and their old numbers together.
 * Shortcuts are only ever appended by New, so existing edges' shortcut indices stay valid; only Delete shortcut renumbers them. Reordering shortcuts is not implemented.
-* Tests: `godot --headless --path . -s tests/shortcut_test.gd` (also covers the node / shortcut editing) and `... -s tests/split_edge_test.gd` (the removed Split edge subtool's `RouteActions.split_edge`).
+* Tests: `godot --headless --path . -s tests/shortcut_test.gd` (also covers the node / shortcut editing) , `... -s tests/shortcut_split_test.gd` (dividing a shortcut at an intersection) and `... -s tests/split_edge_test.gd` (the removed Split edge subtool's `RouteActions.split_edge`).
 
 ## City cache
 Parsing the `.override` and `_bnd.pck` is done once per city, then stored as a binary scene

@@ -44,16 +44,32 @@ func _apply_settings() -> void:
 		var mi: MeshInstance3D = _instances[kind]
 		var is_collision: bool = kind == BoundMesh.KIND_COLLISION
 		mi.visible = Settings.show_bound_collision if is_collision else Settings.show_bound_roads
-		var m := StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.roughness = 1.0
-		var a := Settings.bound_opacity if is_collision else minf(Settings.bound_opacity, 0.7)
-		m.albedo_color = Color(1, 1, 1, a)
-		if a < 0.999:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var m := ShaderMaterial.new()
+		m.shader = _shader()
+		m.set_shader_parameter("light_dir", _sun_dir())
+		#var a := Settings.bound_opacity if is_collision else minf(Settings.bound_opacity, 0.7)
+		var a := 1.0
+		m.set_shader_parameter("tint", Color(1, 1, 1, a))
 		if not is_collision:
 			# Roads sit on the same surface as collision; nudge towards the camera.
 			m.render_priority = 1
-			m.albedo_color = Color(0.8, 1.0, 1.0, a)
+			m.set_shader_parameter("tint", Color(0.8, 1.0, 1.0, a))
 		mi.material_override = m
+
+## resources/shaders/bound.gdshader: flat sun lighting with a blue tone in the shade.
+## Tweak `shadow_color` (multiplier on shaded faces) in the shader to change the tone.
+static var _bound_shader: Shader
+
+static func _shader() -> Shader:
+	if _bound_shader == null:
+		_bound_shader = load("res://resources/shaders/bound.gdshader")
+	return _bound_shader
+
+## Direction towards the sun, so the shader lights the same side the viewport's light does.
+func _sun_dir() -> Vector3:
+	var p := get_parent()
+	if p != null:
+		for n in p.get_children():
+			if n is DirectionalLight3D:
+				return (n as DirectionalLight3D).basis.z.normalized()
+	return Vector3(0.4, 0.75, 0.52).normalized()
