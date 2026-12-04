@@ -2,7 +2,7 @@ extends Control
 ## Application shell: menu bar, two-row toolbar, 3D viewport, right dock,
 ## status bar and all dialogs. Pure UI; state lives in the Editor autoload.
 
-enum FileId { NEW, OPEN, SAVE, SAVE_AS, EXPORT, QUIT }
+enum FileId { NEW, OPEN, SAVE, SAVE_AS, BROWSE_LOC, QUIT }
 enum EditId { UNDO, REDO, FIX_ROAD_IDS }
 enum ViewId { FRAME_ALL, FRAME_SEL, GRID, INTERSECTIONS, COLLISION, ROADS, ROUTES, LOAD_BOUND, ROAD_GRAPH, LANES, APPLY_OVERRIDES, GIZMO_DEPTH, TOP_DOWN, TRIGGER_GRAPH }
 enum OptId { SETTINGS }
@@ -30,8 +30,8 @@ var _options: OptionsDialog
 var _open_dialog: FileDialog
 var _save_dialog: FileDialog
 var _bound_dialog: FileDialog
-var _export_dialog: FileDialog
 var _new_dialog: NewRaceDialog
+var _loc_dialog: LocBrowseDialog
 var _discard_dialog: ConfirmationDialog
 var _after_discard: Callable
 
@@ -89,7 +89,7 @@ func _build_layout() -> void:
 	_file_menu.add_separator()
 	_file_menu.add_item("Save", FileId.SAVE, KEY_S | KEY_MASK_CMD_OR_CTRL)
 	_file_menu.add_item("Save As...", FileId.SAVE_AS, KEY_S | KEY_MASK_CMD_OR_CTRL | KEY_MASK_SHIFT)
-	_file_menu.add_item("Export .rac / .rinf...", FileId.EXPORT)
+	_file_menu.add_item("Browse Races (.loc / .locinf)...", FileId.BROWSE_LOC)
 	_file_menu.add_separator()
 	_file_menu.add_item("Quit", FileId.QUIT, KEY_Q | KEY_MASK_CMD_OR_CTRL)
 	_file_menu.id_pressed.connect(_on_file_menu)
@@ -229,6 +229,11 @@ func _build_dialogs() -> void:
 	_new_dialog = NewRaceDialog.new()
 	_new_dialog.race_requested.connect(func(p: Dictionary) -> void: Editor.new_race(p))
 	add_child(_new_dialog)
+	_loc_dialog = LocBrowseDialog.new()
+	_loc_dialog.export_requested.connect(func(p: Dictionary) -> void: Editor.export_to_loc(p))
+	_loc_dialog.import_requested.connect(func(p: Dictionary) -> void:
+		_guard_unsaved(func() -> void: Editor.import_from_loc(p)))
+	add_child(_loc_dialog)
 	_about = AboutDialog.new(); add_child(_about)
 	_keybinds = KeybindsDialog.new(); add_child(_keybinds)
 	_options = OptionsDialog.new(); add_child(_options)
@@ -242,8 +247,6 @@ func _build_dialogs() -> void:
 	_save_dialog = _make_file_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Save Race As")
 	_save_dialog.filters = PackedStringArray(["*.racep ; Race projects"])
 	_save_dialog.file_selected.connect(_save_as_path)
-	_export_dialog = _make_file_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Export Race (.rac + .rinf)")
-	_export_dialog.file_selected.connect(func(p: String) -> void: Editor.export_race(p))
 
 	_bound_dialog = _make_file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Load Bound File")
 	_bound_dialog.filters = PackedStringArray(["*.pck ; Bound files (*_bnd.pck)"])
@@ -282,10 +285,7 @@ func _on_file_menu(id: int) -> void:
 			_open_dialog.popup_centered_ratio(0.6))
 		FileId.SAVE: _do_save()
 		FileId.SAVE_AS: _popup_save_dialog()
-		FileId.EXPORT:
-			_goto_race_dir(_export_dialog)
-			_export_dialog.current_file = Editor.race.display_name() + ".rac"
-			_export_dialog.popup_centered_ratio(0.6)
+		FileId.BROWSE_LOC: _loc_dialog.popup_for(Editor.race)
 		FileId.QUIT: _guard_unsaved(func() -> void: get_tree().quit())
 
 func _on_edit_menu(id: int) -> void:

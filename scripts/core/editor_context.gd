@@ -115,6 +115,71 @@ func export_race(path: String) -> bool:
 		status.emit("Exported %s (+ .rinf), but %d AI route problem(s): %s%s" % [path, problems.size(), problems[0], " (all in the Output log)" if problems.size() > 1 else ""])
 	return true
 
+## Export the race into the game's city lists: writes <race dir>/<city>/<mode>/<difficulty>/<name>.rac
+## (+ .rinf) and edits the entry `mode\difficulty\name` in <city>.loc and <city>.locinf, or appends it
+## to both when it is not listed yet (see LocFile). `p`: { mode, difficulty, name, purpose, modifier }.
+func export_to_loc(p: Dictionary) -> bool:
+	var dir := OverrideFile.race_dir()
+	if dir == "":
+		status.emit("Set the game path in Options > Settings first (assets/tune/race was not found).")
+		return false
+	var city := race.info.city
+	if city == "":
+		status.emit("The race has no city.")
+		return false
+	var mode := str(p["mode"])
+	var difficulty := str(p["difficulty"])
+	var race_name := str(p["name"])
+	var rac_dir := LocFile.resolve_dir(dir, [city, mode, difficulty])
+	DirAccess.make_dir_recursive_absolute(rac_dir)
+	var rac_path := rac_dir.path_join(race_name + ".rac")
+	if not RaceFile.save_race(race, rac_path): # also syncs race.info and writes the .rinf
+		status.emit(RaceFile.last_error)
+		return false
+	var res := LocFile.export_entry(dir, city, mode, difficulty, race_name, race.info,
+		str(p.get("purpose", "")), str(p.get("modifier", "")))
+	if not res["ok"]:
+		status.emit("Exported %s, but the city lists were not updated: %s" % [rac_path, res["error"]])
+		return false
+	var msg := "Exported %s + .rinf -- %s.loc %s, %s.locinf %s" % [rac_path.get_file(), city,
+		res["loc_action"], city, res["inf_action"]]
+	var problems := RouteMerge.route_problems(race)
+	if not problems.is_empty():
+		for pr in problems:
+			push_warning("AI route: " + pr)
+		msg += " (%d AI route problem(s): %s)" % [problems.size(), problems[0]]
+	status.emit(msg)
+	return true
+
+## Import a race listed in <city>.loc: loads <city>/<mode>/<difficulty>/<name>.rac and takes its world
+## settings (time, weather, densities, cops...) from the city's .locinf, which the game reads, rather than
+## from a .rinf. The result is an unsaved import (Save As keeps it as a project).
+## `p`: { city, mode, difficulty, name }.
+func import_from_loc(p: Dictionary) -> bool:
+	var dir := OverrideFile.race_dir()
+	if dir == "":
+		status.emit("Set the game path in Options > Settings first (assets/tune/race was not found).")
+		return false
+	var city := str(p["city"])
+	var mode := str(p["mode"])
+	var difficulty := str(p["difficulty"])
+	var race_name := str(p["name"])
+	var rac_path := LocFile.find_file(LocFile.resolve_dir(dir, [city, mode, difficulty]), race_name + ".rac")
+	if rac_path == "":
+		status.emit("%s/%s/%s/%s.rac does not exist." % [city, mode, difficulty, race_name])
+		return false
+	var r := RaceFile.load_race(rac_path)
+	if r == null:
+		status.emit(RaceFile.last_error)
+		return false
+	r.info.city = city
+	var from_loc := LocFile.apply_info(dir, city, LocFile.race_path(mode, difficulty, race_name), r.info)
+	_set_race(r)
+	Settings.add_recent(rac_path)
+	status.emit("Imported %s from %s.loc%s - use Save As to keep it as a project" % [rac_path.get_file(), city,
+		"" if from_loc else " (no .locinf block: settings come from the .rinf)"])
+	return true
+
 func is_dirty() -> bool:
 	return history.is_dirty()
 

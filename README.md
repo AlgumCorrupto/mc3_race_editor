@@ -279,7 +279,18 @@ Races are saved as **standalone, versioned JSON** (`ProjectFile`, `JsonPretty`),
 when loading a file, files diff cleanly in git, other tools (your Python research repos) can read them, and the format is
 independent of this project's class layout. `.tres` is still used for the *regenerable* city cache.
 * File > Save / Save As write `.racep`; File > Open loads `.racep` or **imports** a game `.rac` (+ `.rinf`);
-  File > Export writes `<name>.rac` + `<name>.rinf` for the game.
+  the game files (`.rac` + `.rinf`) are written by File > Browse Races > Export (below).
+* File > **Browse Races (.loc / .locinf)...** opens an in-app dialog (no file browser; it uses the game path from Options).
+  Pick a city and it lists that city's races from `<city>.loc` (filterable); click one to fill the mode / difficulty /
+  name fields.
+  * **Import** (or double-click a race) loads `<city>/<mode>/<difficulty>/<name>.rac`; its world settings come from the
+    city's `.locinf` block (what the game reads), not from a `.rinf`.
+  * **Export** writes the open race to `<city>/<mode>/<difficulty>/<name>.rac` (+ `.rinf`) and registers it: if
+    `<mode>\<difficulty>\<name>` is already listed, its `Race` block in `<city>.loc` and its block in `<city>.locinf` are
+    edited in place; otherwise a new block is appended (to the end of the race list in the `.loc`, right after the last
+    `Race` block so `RaceLinkage` / `Movies` / `CareerOrder` stay behind it, and to the end of the `.locinf`). Exports
+    always go to the open race's city. Untouched lines keep their bytes and the first change of a file leaves a
+    `<file>.bak` (`LocFile`, `tests/loc_file_test.gd`).
 * Every checkpoint / trigger / shortcut / opponent has a stable `id` (`IdUtil`).
 * Sections the editor doesn't model yet stay verbatim in `raw_sections` (referenced by `layout`), so export reproduces
   the original file; `editor` holds editor-only data (notes) that is never exported.
