@@ -1,23 +1,10 @@
-# Ambient vehicles (VA) - provisional loader and spawn tool
+# Ambient vehicle models
 
-**Provisional.** This exists to get the ambient vehicles' models into the editor and look at them. It is meant to be
-removed (see [Removing it](#removing-it)); nothing else in the editor depends on it, and nothing it makes is saved.
+The `va_*` models of the city traffic container (`va_civic_sh`, ...) are used to draw the controlled ambients in the 3D view
+and to fill the model pickers. (The provisional "VA (temp)" spawn tool was removed;
+the loaders stay.)
 
-"VA" here means the `va_*` models of the city traffic container (`va_civic_sh`, `va_deliverytruck_a`, ...), the cars the
-game's `aiAmbientVehicle` instances drive along the traffic network's lanes.
-
-## What you get
-
-* **VA (temp) tool, key 9.** Row 2 subtools:
-  * **Lane** - click: the chosen vehicle goes on the lane (`.aib` rail) nearest to the cursor, within 15 m, facing the
-    lane's direction. A translucent preview follows the cursor. Closed rails and railroad roads are skipped.
-  * **Free** - click to put one on the ground, hold and drag to turn it (Shift = 15 degree steps, Esc cancels).
-  * **Delete** - click a spawned vehicle.
-* **Row 3:** model picker (**Random** = a different one per click), **Load .pck...**, **Yaw**, **Wheels**,
-  **Scatter** N **within** R m (random open lanes around the centre of the view, at least 14 m apart, up to 400),
-  **Clear all**, and a status text (what was loaded, how many are spawned).
-* The vehicles are an **editor-only scratch layer** (`VaLayer`): not in the `.racep`, not exported to `.rac`, no
-  undo/redo, cleared when the city changes. They do not move.
+**Loose folders first:** `<game path>/assets/vehicle/<va_name>/` (see `scripts/va/va_loose.gd`), then the pack below, then a plain box.
 
 ## Where the models come from
 
@@ -59,36 +46,13 @@ No `_traffic.pck` (or any game file) was available when this was written, and Go
 * The vehicle's origin is assumed to be on the ground; the lowest point of the mesh is put on the lane.
 * A lane rail is taken to be the line the vehicle drives along (no lateral offset), at the rail's height.
 
-## Not done
-
-* `tune/traffic/*.vehicle` (the `aiAmbientType` parameters) and `<city>_<cond>.density` (which types, how many) are not read, so there is no
-  per-type class, size or density, and Random picks any model uniformly.
-* The race's `AmbientRoads` / `ClosedRoads` / `ControlledAmbient` blocks are not used by the tool (the lane index uses the `.aib` flags only).
-* Vehicles do not drive, have no textures, and are not selectable with the Select tool.
-
 ## Code
 
 | File | Role |
 |---|---|
 | `scripts/va/va_pack.gd` | `VaPack`: reads the container, vehicle list, piece kinds, builds one `ArrayMesh` per vehicle |
+| `scripts/va/va_loose.gd` | `VaLoose`: the same for loose `<va_name>/` folders |
 | `scripts/va/va_library.gd` | `VaLibrary`: finds / remembers the pack of the open city; the shared yaw and wheel mode |
-| `scripts/va/va_lanes.gd` | `VaLanes`: spatial index over the open lanes, `nearest()` and `scatter()` |
-| `scripts/va/va_layer.gd` | `VaLayer`: scene node that draws the spawned vehicles and the preview |
-| `scripts/va/va_tool.gd` | `VaTool` (+ its options row) |
-| `tests/va_test.gd`, `tests/make_va_fixture.py`, `tests/fixtures/va_synthetic_traffic.pck` | headless test on a synthetic pack, and its generator |
-
-Hooks outside `scripts/va/`: one line in `scripts/tools/tool_registry.gd` (`VaTool.new()`), one in
-`scripts/viewport/race_viewport.gd` (`VaLayer.new()` next to the `AibRenderer`), and the help rows in `scripts/core/keybinds.gd`.
-It calls `PropMeshFile._read_block` and `OverrideFile.find_file`, and reads `Editor.aib`; it changes none of them.
-
-Test: `godot --headless --path . -s tests/va_test.gd` (if the new class names are not found, open the project in the editor once or run
-`godot --headless --path . --import` so they get registered).
-
-## Removing it
-
-1. Delete the folder `scripts/va/`, plus `tests/va_test.gd`, `tests/make_va_fixture.py`, `tests/fixtures/va_synthetic_traffic.pck` and this file.
-2. Remove the `VaTool.new(), ...` line from `ToolRegistry.create_all()`.
-3. Remove the `viewport.add_child(VaLayer.new()) ...` line from `RaceViewport._ready()`.
-4. Remove the four VA rows (`"9"` and the three `"VA tool"` ones) from `scripts/core/keybinds.gd` and the VA mention in `README.md`.
-
-If a lasting version is wanted, what is worth keeping is `VaPack` (the container reader) and `VaLanes`; the tool and the layer are throwaway UI.
+| `scripts/viewport/ambient_draw.gd` | `AmbientDraw`: mesh / placement used by the 3D view and the previews |
+| `scripts/ui/vehicle_pck_button.gd` | `VehiclePckButton`: "Load .pck..." |
+| `tests/va_test.gd`, `tests/make_va_fixture.py`, `tests/fixtures/va_synthetic_traffic.pck` | headless test on a synthetic pack |

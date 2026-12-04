@@ -5,7 +5,10 @@ extends RefCounted
 ## preserved verbatim in `other_lines` (OpponentTraits edits the non-competitor flag and the personality).
 
 var uid: String = IdUtil.make("op") ## stable id (project file)
-var car_type: String = ""
+## The car every new opponent gets (the Racer tool's Car type field starts with it).
+const DEFAULT_CAR_TYPE := "vp_350z_04"
+
+var car_type: String = DEFAULT_CAR_TYPE
 ## A police car: its car type is listed in the .rinf's CopCarTypes (RaceData.derive_cops on import,
 ## RaceData.sync_cop_types on export). Not a line of the block: kept apart from `other_lines`.
 var is_cop: bool = false
@@ -28,7 +31,8 @@ var imported_key: String = ""
 
 ## The standard settings every opponent of the game's own races carries (the 988 opponents of the stock Tokyo
 ## races all have them; the most common value of each is used). A bare opponent (CarType + PosDir only) is
-## written without them, and the game then falls back to unknown defaults. The Route block goes after these lines
+## written without them, and the game then falls back to unknown defaults. The Personality entries are always
+## written (-1 = the game's default): the editor has no "not set" state for them. The Route block goes after these lines
 ## (RouteData.at = -1), as in the stock files.
 static func default_lines() -> Array[String]:
 	var out: Array[String] = [
@@ -44,7 +48,12 @@ static func default_lines() -> Array[String]:
 		"\tThrottleLimit 1.000000 ",
 		"\tModValue 0.000000 ",
 		"\tNumUsedRubberBand 0 ",
-		"\tnumPersonality 0 ",
+		"\tnumPersonality 2 ",
+		"\tPersonality ",
+		"\t{",
+		"\t\tUseNitro -1  ",
+		"\t\tUseBurnoutStart -1  ",
+		"\t}",
 		"\tNumCarAiInfo 0 ",
 	]
 	return out

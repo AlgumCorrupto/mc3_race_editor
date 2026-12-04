@@ -1,12 +1,13 @@
 class_name AmbientToolOptions
 extends HBoxContainer
 ## Row 3 of the Scripted Events tool's Controlled ambient subtool: the vehicle model, the path speed, the motion
-## path type and whether a trigger has to start it. They are the settings of the ambient being placed (changing them
-## while one is being placed updates it) and of the next one.
+## path type. They are the settings of the ambient being placed (changing them while one is being placed updates it) and
+## of the next one. Whether a trigger has to start the vehicle is not a setting: it follows the trigger links.
 
 var _tool: ScriptedEventsTool
 var _model: OptionButton
 var _names: PackedStringArray = PackedStringArray()
+var _note: Label
 
 func _init(tool: ScriptedEventsTool) -> void:
 	_tool = tool
@@ -16,7 +17,7 @@ func _ready() -> void:
 	add_child(_label("Model"))
 	_model = OptionButton.new()
 	_model.custom_minimum_size.x = 200
-	_model.tooltip_text = "The ambient vehicle (va_*). The list comes from the city's traffic pack when it is loaded (VA tool > Load .pck...), else the models of the sample races."
+	_model.tooltip_text = "The ambient vehicle (va_*). The list comes from the city's traffic pack when it is loaded (Load .pck... here), else the models of the sample races."
 	_names = AmbientDraw.vehicle_names()
 	for n in _names:
 		_model.add_item(n)
@@ -24,8 +25,23 @@ func _ready() -> void:
 	_model.select(maxi(at, 0))
 	_model.item_selected.connect(func(i: int) -> void:
 		_tool.model_name = _names[i]
+		_update_note()
 		_tool.refresh_draft())
 	add_child(_model)
+	var pck := VehiclePckButton.new()
+	pck.loaded.connect(func() -> void:
+		_names = AmbientDraw.vehicle_names()
+		_model.clear()
+		for n in _names:
+			_model.add_item(n)
+		_model.select(maxi(_names.find(_tool.current_model()), 0))
+		_update_note()
+		_tool.refresh_draft())
+	add_child(pck)
+	_note = Label.new()
+	_note.modulate = Color(1.0, 0.75, 0.25, 0.9)
+	add_child(_note)
+	_update_note()
 
 	add_child(_label("Speed"))
 	var sp := SpinBox.new()
@@ -51,19 +67,16 @@ func _ready() -> void:
 		_tool.refresh_draft())
 	add_child(mt)
 
-	var trig := CheckBox.new()
-	trig.text = "Needs trigger"
-	trig.button_pressed = _tool.needs_trigger
-	trig.tooltip_text = "Off: the vehicle drives from the start of the race. On: a trigger has to start it (`Event 10 <ambient number>`; trigger events cannot be edited yet)."
-	trig.toggled.connect(func(on: bool) -> void:
-		_tool.needs_trigger = on
-		_tool.refresh_draft())
-	add_child(trig)
-
 	add_child(SnapCheckBox.new())
 	var help := _label("Click: vehicle (hold + drag: turn). Then click: path. Enter / double click: finish. Esc: cancel.")
 	help.modulate = Color(1, 1, 1, 0.65)
 	add_child(help)
+
+func _update_note() -> void:
+	var v := _tool.current_model()
+	_note.text = AmbientDraw.model_note(v)
+	_note.tooltip_text = AmbientDraw.model_tip(v)
+	_note.mouse_filter = Control.MOUSE_FILTER_PASS
 
 func _label(text: String) -> Label:
 	var l := Label.new()

@@ -49,7 +49,7 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row1.add_child(spacer)
 	var help := Label.new()
-	help.text = "Drag a dot onto the other side to connect. Click a curve or event, then Del."
+	help.text = "Drag a dot onto the other side to connect. Click the x on an event (or right click it) to remove it."
 	help.modulate = Color(1, 1, 1, 0.55)
 	row1.add_child(help)
 

@@ -77,7 +77,7 @@ func _actions() -> void:
 	var race := Editor.race
 	var before := race.ambients.size()
 	var pts: Array[Vector3] = [Vector3(10, 0, 0), Vector3(20, 0, 5)]
-	var a := AmbientActions.create("va_civic_sh", Vector3.ZERO, PI * 0.5, 22.5, "StartToEndPath", false, pts)
+	var a := AmbientActions.create("va_civic_sh", Vector3.ZERO, PI * 0.5, 22.5, "StartToEndPath", pts)
 	AmbientActions.add(a)
 	check(race.ambients.size() == before + 1 and race.ambients.back() == a, "ambient appended")
 	check(absf(a.yaw - PI * 0.5) < 0.0001 and a.nodes.size() == 2 and a.start_linked, "yaw and path of the new ambient")

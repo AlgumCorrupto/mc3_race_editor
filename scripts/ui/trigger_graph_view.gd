@@ -4,13 +4,14 @@ extends Control
 ##
 ##   left column   every trigger. Timed triggers first, sorted by their timer, each with a bar on a shared time axis
 ##                 (so "what fires when" reads off the screen); then the trigger lines.
-##   right column  what they start: the controlled ambients (with a note when "needs trigger" and nothing starts it),
+##   right column  what they start: the controlled ambients (noting whether a trigger starts them),
 ##                 then every other `Event` line the editor cannot resolve (kept raw), then ambients that are named
 ##                 but do not exist.
 ##   curves        one per `Event` line of a trigger.
 ##
 ## Mouse:  click a card = select it (Ctrl / Shift toggles, double click = camera goes there if it has a place).
 ##         Drag from the dot on a trigger to an ambient (or from an ambient to a trigger) = connect them.
+##         Click the x on a curve / on an "other event" card (or right click either) = remove that event at once.
 ##         Click a curve = select that link, Del = remove it. Click an "other event" card = select that event, Del = remove it. Del on a selected ambient / trigger deletes it (and its links). Wheel = scroll.
 ## Everything is written through TriggerLinks / Editor.history, so every edit is one undo step.
 
@@ -21,7 +22,8 @@ const ROW_H := 28.0
 const PAD := 8.0
 const PORT_R := 5.0
 const PORT_HIT := 10.0
-const LINK_HIT := 6.0
+const LINK_HIT := 8.0
+const X_HIT := 9.0 ## radius of the little x that removes one event
 const CURVE_STEPS := 20
 
 const COL_TIMER := Color(0.4, 0.85, 0.95)
@@ -67,9 +69,10 @@ var _row_of_trigger: Dictionary = {} ## TriggerData -> Row
 var _row_of_ambient: Dictionary = {} ## ControlledAmbient -> Row
 var _row_of_missing: Dictionary = {} ## int -> Row
 var _row_of_event: Dictionary = {} ## EventData -> Row (OTHER rows)
-var _links: Array[Dictionary] = [] ## filled by _draw: { "t": TriggerData, "e": EventData, "pts": PackedVector2Array, "to": Row }
+var _links: Array[Dictionary] = [] ## filled by _draw: { "t": TriggerData, "e": EventData, "pts": PackedVector2Array, "to": Row, "mid": Vector2, "badge": bool }
 var _sel_link: Dictionary = {} ## { "t", "e" } or {}
 var _hover: Row = null
+var _hover_link: EventData = null ## the event whose curve is under the mouse
 var _drag_from: Row = null
 var _drag_pos := Vector2.ZERO
 var _scroll := 0.0
@@ -84,8 +87,9 @@ func _ready() -> void:
 	clip_contents = true
 	custom_minimum_size = Vector2(320, 120)
 	mouse_exited.connect(func() -> void:
-		if _hover != null:
+		if _hover != null or _hover_link != null:
 			_hover = null
+			_hover_link = null
 			queue_redraw())
 	resized.connect(queue_redraw)
 	Editor.race_replaced.connect(_on_race_replaced)
@@ -145,6 +149,37 @@ func unlink_selected() -> bool:
 	link_selection_changed.emit()
 	mark_dirty()
 	return true
+
+## Remove one event line right away (ONE undo step), whatever is selected.
+func remove_event(t: TriggerData, e: EventData) -> void:
+	if not _sel_link.is_empty() and _sel_link["e"] == e:
+		_sel_link = {}
+		link_selection_changed.emit()
+	if t.events.has(e):
+		TriggerLinks.unlink(t, e)
+		Editor.notify("Removed an event of %s." % TriggerLinks.label(t))
+	mark_dirty()
+
+## The event whose x (on a curve, or on an "other event" card) is under `pos`, as { "t", "e" }, else {}.
+func _x_hit(pos: Vector2) -> Dictionary:
+	for r in _rows:
+		if r.kind == K_OTHER and r.event != null and _x_center(r).distance_to(pos) <= X_HIT:
+			return {"t": r.item, "e": r.event}
+	for l in _links:
+		if l["badge"] and (l["mid"] as Vector2).distance_to(pos) <= X_HIT:
+			return {"t": l["t"], "e": l["e"]}
+	return {}
+
+func _x_center(r: Row) -> Vector2:
+	var rc := _row_rect(r)
+	return Vector2(rc.end.x - 14.0, rc.position.y + rc.size.y * 0.5)
+
+func _draw_x(c: Vector2, strong: bool) -> void:
+	draw_circle(c, 7.0, Color(0.12, 0.06, 0.06, 0.92))
+	draw_arc(c, 7.0, 0.0, TAU, 16, Color(COL_BAD, 0.95 if strong else 0.6), 1.2, true)
+	var d := 2.6
+	draw_line(c + Vector2(-d, -d), c + Vector2(d, d), COL_BAD, 1.6)
+	draw_line(c + Vector2(-d, d), c + Vector2(d, -d), COL_BAD, 1.6)
 
 # ------------------------------------------------------------------- model
 
@@ -249,15 +284,9 @@ func _rebuild() -> void:
 		r.text = "Ambient %d  %s" % [i, a.vehicle]
 		r.count = int(starts.get(a, 0))
 		r.color = COL_AMBIENT
-		if a.needs_trigger and r.count == 0:
-			r.tag = "needs trigger - none starts it"
-			r.tag_color = COL_BAD
-		elif a.needs_trigger:
-			r.tag = "needs trigger"
+		if r.count > 0:
+			r.tag = "started by a trigger"
 			r.tag_color = COL_AMBIENT
-		elif r.count > 0:
-			r.tag = "linked, needs-trigger flag off"
-			r.tag_color = COL_WARN
 		else:
 			r.tag = "runs from the start"
 			r.tag_color = Color(1, 1, 1, 0.4)
@@ -470,9 +499,11 @@ func _draw_links() -> void:
 				continue
 			var b := _port(to)
 			var pts := _curve(a, b)
-			_links.append({"t": t, "e": e, "pts": pts, "to": to})
 			var is_sel: bool = not _sel_link.is_empty() and _sel_link["e"] == e
 			var hot := Editor.is_selected(t) or (to.item != null and Editor.is_selected(to.item)) or _hover == r or _hover == to
+			var badge: bool = hot or is_sel or _hover_link == e
+			var mid := pts[pts.size() / 2]
+			_links.append({"t": t, "e": e, "pts": pts, "to": to, "mid": mid, "badge": badge})
 			var col := r.color
 			var width := 1.6
 			if to.kind == K_MISSING:
@@ -488,6 +519,8 @@ func _draw_links() -> void:
 			var d := (b - pts[pts.size() - 2]).normalized()
 			var n := Vector2(-d.y, d.x)
 			draw_colored_polygon(PackedVector2Array([b - d * 1.0, b - d * 9.0 + n * 4.0, b - d * 9.0 - n * 4.0]), Color(col, alpha))
+			if badge and mid.y > 0.0 and mid.y < size.y:
+				_draw_x(mid, is_sel or _hover_link == e)
 
 func _draw_card(r: Row, rc: Rect2) -> void:
 	var selected := r.item != null and Editor.is_selected(r.item)
@@ -577,9 +610,11 @@ func _draw_other(r: Row, rc: Rect2, text_col: Color) -> void:
 	var c := Vector2(rc.position.x + 14.0, cy)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6), c + Vector2(-6, 0)]), r.color)
 	var sw := _font.get_string_size(r.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs - 2).x
-	var room := rc.end.x - 10.0 - sw - 8.0 - (rc.position.x + 28.0)
+	var right := rc.end.x - 28.0 ## room for the x
+	var room := right - sw - 8.0 - (rc.position.x + 28.0)
 	draw_string(_font, Vector2(rc.position.x + 28.0, base), _fit(r.text, room), HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, text_col)
-	draw_string(_font, Vector2(rc.end.x - 10.0 - sw, base), r.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs - 2, Color(text_col, 0.5))
+	draw_string(_font, Vector2(right - sw, base), r.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs - 2, Color(text_col, 0.5))
+	_draw_x(_x_center(r), _hover == r)
 
 func _draw_missing(r: Row, rc: Rect2, _text_col: Color) -> void:
 	_draw_card(r, rc)
@@ -654,6 +689,9 @@ func _gui_input(event: InputEvent) -> void:
 			else:
 				_release(mb)
 			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			_right_click(mb.position)
+			accept_event()
 	elif event is InputEventMouseMotion:
 		_motion((event as InputEventMouseMotion).position)
 	elif event is InputEventKey:
@@ -665,6 +703,11 @@ func _gui_input(event: InputEvent) -> void:
 func _press(mb: InputEventMouseButton) -> void:
 	grab_focus()
 	var pos := mb.position
+	# 0. the x of an event: remove just that event
+	var xh := _x_hit(pos)
+	if not xh.is_empty():
+		remove_event(xh["t"], xh["e"])
+		return
 	# 1. a port: start a connection
 	var pr := _port_row_at(pos)
 	if pr != null:
@@ -701,6 +744,20 @@ func _press(mb: InputEventMouseButton) -> void:
 		link_selection_changed.emit()
 		queue_redraw()
 
+## Right click on a curve or on an "other event" card removes that event.
+func _right_click(pos: Vector2) -> void:
+	var xh := _x_hit(pos)
+	if not xh.is_empty():
+		remove_event(xh["t"], xh["e"])
+		return
+	var r := _row_at(pos)
+	if r != null and r.kind == K_OTHER and r.event != null:
+		remove_event(r.item, r.event)
+		return
+	var l := _link_at(pos)
+	if not l.is_empty():
+		remove_event(l["t"], l["e"])
+
 func _release(mb: InputEventMouseButton) -> void:
 	if _drag_from == null:
 		return
@@ -724,22 +781,27 @@ func _connect(t: TriggerData, a: ControlledAmbient) -> void:
 		return
 	_sel_link = {"t": t, "e": e}
 	link_selection_changed.emit()
-	var msg := "%s now starts ambient %d." % [TriggerLinks.label(t), idx]
-	if not a.needs_trigger:
-		msg += " (Its 'needs trigger' flag is off.)"
-	Editor.notify(msg)
+	Editor.notify("%s now starts ambient %d." % [TriggerLinks.label(t), idx])
 
 func _motion(pos: Vector2) -> void:
 	if _drag_from != null:
 		_drag_pos = pos
 	var h := _row_at(pos)
-	if h != _hover or _drag_from != null:
+	var hl: EventData = null
+	if h == null and _drag_from == null:
+		var l := _link_at(pos)
+		if not l.is_empty():
+			hl = l["e"]
+	if h != _hover or hl != _hover_link or _drag_from != null:
 		_hover = h
+		_hover_link = hl
 		queue_redraw()
 
 func _get_tooltip(at_position: Vector2) -> String:
 	if _dirty:
 		_rebuild()
+	if not _x_hit(at_position).is_empty():
+		return "Remove this event."
 	var port := _port_row_at(at_position)
 	if port != null:
 		return "Drag to %s to connect." % ("an ambient" if port.kind == K_TRIGGER else "a trigger")
@@ -758,10 +820,10 @@ func _get_tooltip(at_position: Vector2) -> String:
 					names.append(TriggerLinks.label(t2))
 				return "%s, speed %s, %d path node(s)\nStarted by: %s" % [r.text, _num(a.speed), a.nodes.size(), ", ".join(names) if not names.is_empty() else "nothing"]
 			K_OTHER:
-				return "%s\nThe editor does not know what this event type does, so it is kept as it was read." % r.text
+				return "%s\nThe editor does not know what this event type does, so it is kept as it was read.\nClick the x (or right click) to remove this event." % r.text
 			K_MISSING:
 				return "A trigger starts ambient %d, but the race has only %d ambient(s). Deleting an ambient renumbers the ones after it; reconnect or remove this link." % [r.index, Editor.race.ambients.size()]
 	var l := _link_at(at_position)
 	if not l.is_empty():
-		return "%s -> %s\nClick to select, Del to remove." % [TriggerLinks.label(l["t"]), (l["to"] as Row).text]
+		return "%s -> %s\nClick the x to remove, or click to select and press Del." % [TriggerLinks.label(l["t"]), (l["to"] as Row).text]
 	return ""

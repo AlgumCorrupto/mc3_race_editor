@@ -1,17 +1,17 @@
 class_name AmbientEditOptions
 extends HBoxContainer
-## Row 3 of the Edit tool while a controlled ambient is selected: model, speed, heading, motion path type and the
-## "needs trigger" flag. Values are written with SetPropertyCommand, so they are undoable (scrubbing a spin box merges
-## into one step). The speed can also be dragged with the Speed subtool.
+## Row 3 of the Edit tool while a controlled ambient is selected: model, speed, heading and motion path type. Values are
+## written with SetPropertyCommand, so they are undoable (scrubbing a spin box merges into one step). The speed can also
+## be dragged with the Speed subtool. There is no "needs trigger" setting: the file gets that flag from the trigger links.
 
 var _label: Label
 var _model: OptionButton
 var _speed: SpinBox
 var _heading: SpinBox
 var _type: OptionButton
-var _trigger: CheckBox
 var _info: Label
 var _names: PackedStringArray = PackedStringArray()
+var _note: Label
 var _building := false
 
 func _ready() -> void:
@@ -24,6 +24,13 @@ func _ready() -> void:
 	_model.tooltip_text = "The ambient vehicle (va_*)."
 	_model.item_selected.connect(_on_model)
 	add_child(_model)
+	var pck := VehiclePckButton.new()
+	pck.loaded.connect(_reload_models)
+	add_child(pck)
+	_note = Label.new()
+	_note.modulate = Color(1.0, 0.75, 0.25, 0.9)
+	_note.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_note)
 	_speed = _spin("Speed", "Path speed: the speed value of the vehicle's Properties line.", 0.0, 200.0, 0.5, _on_speed)
 	_heading = _spin("Heading", "Direction the vehicle faces at the start, in degrees.", -180.0, 180.0, 1.0, _on_heading)
 	_heading.suffix = "°"
@@ -34,11 +41,6 @@ func _ready() -> void:
 	_type.tooltip_text = "MotionPathType (the sample races only use StartToEndPath)."
 	_type.item_selected.connect(_on_type)
 	add_child(_type)
-	_trigger = CheckBox.new()
-	_trigger.text = "Needs trigger"
-	_trigger.tooltip_text = "A trigger has to start the vehicle (`Event 10 <ambient number>`)."
-	_trigger.toggled.connect(_on_trigger)
-	add_child(_trigger)
 	_info = Label.new()
 	_info.modulate = Color(1, 1, 1, 0.65)
 	add_child(_info)
@@ -82,7 +84,7 @@ func _process(_delta: float) -> void:
 func _refresh() -> void:
 	var sel := AmbientActions.selected()
 	_building = true
-	for c in [_model, _speed, _heading, _type, _trigger]:
+	for c in [_model, _speed, _heading, _type]:
 		if c is SpinBox:
 			(c as SpinBox).editable = not sel.is_empty()
 		else:
@@ -90,6 +92,7 @@ func _refresh() -> void:
 	if sel.is_empty():
 		_label.text = "No ambient selected."
 		_info.text = ""
+		_note.text = ""
 	else:
 		var a: ControlledAmbient = sel[0]
 		_label.text = "Ambient %d%s:" % [Editor.race.ambients.find(a), " (+%d)" % (sel.size() - 1) if sel.size() > 1 else ""]
@@ -99,10 +102,11 @@ func _refresh() -> void:
 			_model.add_item(a.vehicle)
 			at = _names.size() - 1
 		_model.select(at)
+		_note.text = AmbientDraw.model_note(a.vehicle)
+		_note.tooltip_text = AmbientDraw.model_tip(a.vehicle)
 		_show_value(_speed, a.speed)
 		_show_value(_heading, snappedf(a.heading, 0.01))
 		_type.select(maxi(ControlledAmbient.MOTION_TYPES.find(a.motion_path_type), 0))
-		_trigger.button_pressed = a.needs_trigger
 		_info.text = "%d path node(s)" % a.nodes.size() + ("  [%s]" % " ".join(a.tags) if not a.tags.is_empty() else "")
 	_building = false
 
@@ -128,6 +132,3 @@ func _on_heading(v: float) -> void:
 
 func _on_type(i: int) -> void:
 	_set_all(&"motion_path_type", ControlledAmbient.MOTION_TYPES[i], "Set ambient path type")
-
-func _on_trigger(on: bool) -> void:
-	_set_all(&"needs_trigger", on, "Set ambient needs trigger")

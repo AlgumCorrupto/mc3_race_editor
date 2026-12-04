@@ -1,7 +1,7 @@
 class_name VaLibrary
 extends RefCounted
-## PROVISIONAL (see docs/VA_PROVISIONAL.md). Finds the ambient vehicle pack (`<city>_traffic.pck`) of the open
-## race's city under the game path and remembers it, plus the display settings the VA layer shares with the tool.
+## Finds the ambient vehicle pack (`<city>_traffic.pck`) of the open
+## race's city under the game path and remembers it, plus the display settings (yaw, wheels) of the vehicle drawing (AmbientDraw).
 ##
 ## Search order: the pack picked by hand ("Load .pck..."), `<city>_traffic.pck` anywhere under the game path
 ## (OverrideFile.find_file, case-insensitive), then any `.pck` whose name has "traffic" and the city's name.
@@ -15,9 +15,12 @@ static var _pack: VaPack
 static var _pack_city: String = ""
 static var _manual: VaPack ## picked by hand; wins over the search
 static var status: String = ""
+## Bumped whenever the pack in use may have changed, so previews know to redraw.
+static var revision: int = 0
 
 ## Forget what was found (game path or city changed).
 static func invalidate() -> void:
+	revision += 1
 	_pack = null
 	_pack_city = ""
 
@@ -52,10 +55,12 @@ static func load_manual(path: String) -> VaPack:
 		status = VaPack.last_error
 		return null
 	_manual = p
+	revision += 1
 	status = "%d vehicles from %s (picked by hand)" % [p.vehicles.size(), path.get_file()]
 	return p
 
 static func clear_manual() -> void:
+	revision += 1
 	_manual = null
 
 static func find_pack_path(city: String) -> String:

@@ -24,7 +24,7 @@ First thing to do: run the round-trip test against your sample races:
 | `scripts/ui/` | `main.gd` (menus, toolbar rows, dock, status bar), dialogs, panels |
 
 ## Tools
-`Select` (1), `Edit` (2, contextual: subtools + properties follow the selection - checkpoint / racer / AI route / trigger line), `Checkpoint` (3), `Shortcut` (4: draw shortcuts, which also build the AI route; see **Shortcuts** below; the former AI Path tool (6) was removed, key 6 is unused), `Scripted Events` (5: **Trigger line** subtool - click twice to draw a line, change it with the Edit tool; **Controlled ambient** subtool - click to put a traffic vehicle (hold + drag to turn it), click again for each node of its path; see **Controlled ambients** below), `Racer` (7: place opponents / player start; drag to rotate), `Prop` (8: place race props, see **Props**). `VA (temp)` (9: provisional, spawns ambient vehicles `va_*` from `<city>_traffic.pck` on the traffic lanes to look at them; not saved; see `docs/VA_PROVISIONAL.md`).
+`Select` (1), `Edit` (2, contextual: subtools + properties follow the selection - checkpoint / racer / AI route / trigger line), `Checkpoint` (3), `Shortcut` (4: draw shortcuts, which also build the AI route; see **Shortcuts** below; the former AI Path tool (6) was removed, key 6 is unused), `Scripted Events` (5: **Trigger line** subtool - click twice to draw a line, change it with the Edit tool; **Controlled ambient** subtool - click to put a traffic vehicle (hold + drag to turn it), click again for each node of its path; see **Controlled ambients** below), `Racer` (7: place opponents / player start; drag to rotate; new opponents are `vp_350z_04` unless you change the tool's Car type, and always carry the standard settings and an explicit Personality (`UseNitro` / `UseBurnoutStart`, -1 = default). There is no "not set" personality: a missing entry caused export bugs, so opening a race fills in any missing one), `Prop` (8: place race props, see **Props**).
 
 ## AI route: ONE route per race
 The race has a single AI route (`RaceData.shared_opponent.route`); every opponent is written with it. There are no per-opponent routes,
@@ -98,12 +98,12 @@ back byte for byte, an old `.racep` that still holds them as raw sections is con
   following click** adds a node of its path. Enter or a double click finishes, Esc cancels, Backspace removes the last node; leaving the
   subtool finishes. One undo step; the new ambient is selected.
 * **Row 3** while placing: model (the city's traffic pack when it is loaded, else the models of the sample races), **path speed**, motion
-  path type, needs trigger.
+  path type. (Whether a trigger has to start the vehicle is not set by hand: the `needs trigger` flag is written automatically, 1 when a trigger starts it and 0 when none does.)
 * **Edit tool (2)** with an ambient selected: **Move** (drag the vehicle; hold Alt to take its whole path along), **Rotate** (drag), **Path
   nodes** (drag a node; click a segment to insert one; Shift + click deletes; Ctrl + click the ground appends one), **Speed** (drag the
-  vehicle or its path up / down, Shift = fine) and **Delete**. Row 3: model, speed, heading, path type, needs trigger.
+  vehicle or its path up / down, Shift = fine) and **Delete**. Row 3: model, speed, heading, path type.
 * What is verified: the block layout and the way it is written, against the 3830 blocks of the Detroit samples. What is NOT: the meaning of
-  the four flags in front of the speed (`needs trigger` is flag 2, `has path` flag 4 - guessed from the MC2 exporter and the samples), the
+  the four flags in front of the speed (`needs trigger` is flag 2, `has path` flag 4 - guessed from the MC2 exporter and the samples; the editor writes flag 2 itself from the trigger links), the
   `LoopPath` / `ToAndFroPath` types (MC2 only), and whether the game reads the speed from `Properties` (it is what the samples vary) or
   from the node lines (constant per race: 1.0 or 10.0, so new nodes copy the race's usual value).
 * Triggers refer to ambients by index (`Event 10 <index>`); new ambients are appended so nothing shifts, deleting one in the middle does
@@ -357,7 +357,7 @@ It prints, per race, how many opponents share "all" and how many waypoints / edg
 Test: `godot --headless --path . -s tests/route_import_test.gd -- /path/to/races`.
 
 ### Ambient vehicle models
-The Ambient Controller draws each vehicle from `<game path>/assets/vehicle/<va_name>/` (loose `.type`/`.skel`/`.mesh` folders, read by `scripts/va/va_loose.gd`), falling back to the city `<city>_traffic.pck`, then to a box. Flat-shaded, no textures. Those folders also fill the model picker.
+The Ambient Controller draws each vehicle from `<game path>/assets/vehicle/<va_name>/` (loose `.type`/`.skel`/`.mesh` folders, read by `scripts/va/va_loose.gd`), falling back to the city `<city>_traffic.pck`, then to a box. Flat-shaded, no textures. Those folders also fill the model picker; **Load .pck...** in the ambient rows picks a traffic pack by hand. See `docs/AMBIENT_VEHICLES.md`.
 
 ### Selecting overlapping objects
 `'` selects the closest object that is not selected (measured shape to shape, so side-by-side shortcuts count as touching); press again for the next closest, Shift+`'` goes back. Shortcuts are drawn in a purple of their own.

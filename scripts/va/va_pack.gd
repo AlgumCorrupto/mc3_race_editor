@@ -1,6 +1,6 @@
 class_name VaPack
 extends RefCounted
-## PROVISIONAL (see docs/VA_PROVISIONAL.md; everything under scripts/va/ goes away together).
+## Reads the ambient vehicles of a city traffic pack (see docs/AMBIENT_VEHICLES.md).
 ##
 ## Reader for a city's ambient vehicle container, `<city>_traffic.pck` (ASSETS/resources/city/ in the game):
 ## it packs every traffic vehicle ("va_civic_sh", "va_deliverytruck_a", ...) of the city. Layout, from

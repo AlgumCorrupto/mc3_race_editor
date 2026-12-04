@@ -282,7 +282,8 @@ static func serialize_race(race: RaceData) -> String:
 				out.append("numControlledAmbients %d " % race.ambients.size())
 				out.append("")
 				for a in race.ambients:
-					out.append_array(a.serialize())
+					# the "needs trigger" flag follows the triggers: 1 when one starts the ambient, else 0
+					out.append_array(a.serialize_for(TriggerLinks.is_started(a, race)))
 		elif token == "trains":
 			# `numControlledTrains N`, a blank line, then the blocks (only once the race has a tram or had the line).
 			if not race.trains.is_empty() or race.trains_in_file:

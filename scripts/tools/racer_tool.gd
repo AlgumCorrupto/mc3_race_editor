@@ -12,8 +12,8 @@ const OPPONENT := &"opponent"
 const PLAYER := &"player"
 const AIM_DEADZONE := 4.0 ## pixels before a press counts as a drag
 
-## Car type given to new opponents (blank = same as the last opponent in the race).
-var car_type: String = ""
+## Car type given to new opponents (starts as the default car; blank = same as the last opponent in the race).
+var car_type: String = OpponentData.DEFAULT_CAR_TYPE
 
 var _vp: RaceViewport
 var _target: Object ## OpponentData being placed/moved, or RaceData (= player start)
@@ -50,7 +50,7 @@ func new_car_type() -> String:
 	if car_type.strip_edges() != "":
 		return car_type.strip_edges()
 	var ops := Editor.race.opponents
-	return ops.back().car_type if not ops.is_empty() else ""
+	return ops.back().car_type if not ops.is_empty() else OpponentData.DEFAULT_CAR_TYPE
 
 # ------------------------------------------------------------------- input
 

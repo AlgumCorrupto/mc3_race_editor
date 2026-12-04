@@ -40,6 +40,7 @@ var _marker_layer: Node3D ## the models inside the checkpoints: kept between reb
 var _marker_cache := {} ## CheckpointData -> { "node": CheckpointMarker, "key": String }
 var _marker_seen := {} ## checkpoints drawn by the rebuild in progress
 var _amb_seen := {} ## ambients drawn by the rebuild in progress
+var _models_game_path := ""
 var _unshaded: StandardMaterial3D
 var _fill_mat: StandardMaterial3D
 var _cp_mat: ShaderMaterial ## checkpoint beams (resources/shaders/checkpoint_cylinder.gdshader)
@@ -98,6 +99,14 @@ func _ready() -> void:
 	for t in Editor.tools:
 		t.subtool_changed.connect(request_rebuild)
 	Settings.changed.connect(request_rebuild)
+	# The vehicle models are looked up under the game path / for the open city: look again when either changes
+	# (a "not found" answer is remembered, so it would otherwise stay until a restart).
+	_models_game_path = Settings.game_path
+	Settings.changed.connect(func() -> void:
+		if Settings.game_path != _models_game_path:
+			_models_game_path = Settings.game_path
+			_forget_vehicle_models())
+	Editor.city_changed.connect(_forget_vehicle_models)
 	_hook_race()
 
 ## Copy of a gizmo shader that ignores the depth buffer (View > Gizmos Respect Depth off).
@@ -719,6 +728,11 @@ func _prop_material(c: Color) -> StandardMaterial3D:
 	return _prop_mats[c]
 
 # -------------------------------------------------------- controlled ambients
+
+func _forget_vehicle_models() -> void:
+	VaLibrary.invalidate()
+	VaLoose.invalidate()
+	request_rebuild()
 
 ## A controlled ambient: its vehicle (the model, in one colour), the path it follows (line with direction arrows,
 ## a cross + post at every node) and, when selected, a nose arrow and a label with the model and the speed.

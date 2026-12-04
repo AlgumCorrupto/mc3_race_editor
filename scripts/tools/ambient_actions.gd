@@ -21,7 +21,7 @@ static func new_node(p: Vector3) -> ControlledAmbient.PathNode:
 	return ControlledAmbient.PathNode.new(p, Vector3.ZERO, Editor.race.default_node_value())
 
 ## A new, not yet inserted ambient: the vehicle at `pos` facing `yaw` (radians, atan2(x, z)) and the path nodes after it.
-static func create(model: String, pos: Vector3, yaw: float, speed: float, motion_type: String, needs_trigger: bool,
+static func create(model: String, pos: Vector3, yaw: float, speed: float, motion_type: String,
 		points: Array[Vector3]) -> ControlledAmbient:
 	var a := ControlledAmbient.new()
 	a.vehicle = model
@@ -29,7 +29,6 @@ static func create(model: String, pos: Vector3, yaw: float, speed: float, motion
 	a.yaw = yaw
 	a.speed = speed
 	a.motion_path_type = motion_type
-	a.needs_trigger = needs_trigger
 	a.start_node = ControlledAmbient.PathNode.new(pos, Vector3.ZERO, Editor.race.default_node_value())
 	for p in points:
 		a.nodes.append(new_node(p))

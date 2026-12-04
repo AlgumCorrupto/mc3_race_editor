@@ -5,8 +5,9 @@ extends HBoxContainer
 ## (UseNitro / UseBurnoutStart). Edits are undoable and apply to every selected opponent;
 ## scrubbing merges into one step.
 
-## [label, value written after the key; "" = the entry is not in the Personality block]
-const PERSONALITY_CHOICES := [["Not set", ""], ["Default (-1)", "-1"], ["Off (0)", "0"], ["On (1)", "1"]]
+## [label, value written after the key]. No "not set" choice: an entry missing from the Personality block
+## caused bugs on export, so every opponent always has both entries (OpponentTraits.fill_personality).
+const PERSONALITY_CHOICES := [["Default (-1)", "-1"], ["Off (0)", "0"], ["On (1)", "1"]]
 
 var _label: Label
 var _car: LineEdit
@@ -148,7 +149,7 @@ func _apply_to_opponents(make: Callable, description: String) -> void:
 
 func _personality_option(key: String) -> OptionButton:
 	var ob := OptionButton.new()
-	ob.tooltip_text = "%s in the opponent's Personality block (\"Not set\" leaves it out)" % key
+	ob.tooltip_text = "%s in the opponent's Personality block" % key
 	for c in PERSONALITY_CHOICES:
 		ob.add_item("%s: %s" % [key.trim_prefix("Use"), c[0]])
 		ob.set_item_metadata(ob.item_count - 1, c[1])
@@ -158,6 +159,8 @@ func _personality_option(key: String) -> OptionButton:
 
 ## Selects the entry for `value`; a value the list does not know (the game's files may hold others) gets a temporary entry.
 func _show_choice(ob: OptionButton, value: String) -> void:
+	if value == "":
+		value = OpponentTraits.PERSONALITY_DEFAULT # nothing selected (no opponent): show the default
 	while ob.item_count > PERSONALITY_CHOICES.size():
 		ob.remove_item(ob.item_count - 1)
 	for i in ob.item_count:

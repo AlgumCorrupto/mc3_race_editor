@@ -1,7 +1,7 @@
 class_name AmbientDraw
 extends RefCounted
 ## How a controlled ambient's vehicle is drawn: the real `va_*` geometry of the city's traffic pack when it is loaded
-## (VaLibrary / VaPack, same placement as the VA tool), else a plain box. Shared by RaceRenderer (the ambients of the
+## (VaLibrary / VaPack), else a plain box. Shared by RaceRenderer (the ambients of the
 ## race) and the Scripted Events tool (the one being placed), so both look the same.
 
 const PLACEHOLDER_SIZE := Vector3(1.9, 1.5, 4.5)
@@ -19,6 +19,18 @@ static func model(vehicle: String) -> VaPack.Model:
 ## Turn (degrees) that puts the model's front on +Z: loose folders are already fixed, packs use VaLibrary.yaw_deg.
 static func _fix_deg(m: VaPack.Model) -> float:
 	return 0.0 if m.is_loose else VaLibrary.yaw_deg
+
+## "" when `vehicle` has a model, else a short reason it is drawn as a box (the full story is `model_tip`).
+static func model_note(vehicle: String) -> String:
+	return "" if model(vehicle) != null else "drawn as a box: no model found"
+
+static func model_tip(vehicle: String) -> String:
+	if model(vehicle) != null:
+		return ""
+	var why := VaLibrary.status
+	if why == "":
+		why = "Not in <game path>/assets/vehicle/%s/ and not in a <city>_traffic.pck." % vehicle
+	return "%s has no model, so it is drawn as a box.\n%s\nSet the game path in Options > Settings, or use Load .pck...." % [vehicle, why]
 
 ## Names the model pickers offer: the pack's vehicles, the ones the race already uses, and the common ones.
 static func vehicle_names() -> PackedStringArray:

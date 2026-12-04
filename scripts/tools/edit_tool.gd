@@ -20,7 +20,7 @@ extends EditorTool
 ##               Alt to take its whole path along), Rotate (drag to face the cursor, Shift = 15 degree steps), Path nodes
 ##               (drag a node; click a segment to insert a node; Shift + click a node to delete it; Ctrl + click the
 ##               ground to add a node at the end of the path), Speed (drag the vehicle or its path up / down, Shift = fine),
-##               Delete. Properties: model, speed, heading, path type, needs trigger (AmbientEditOptions).
+##               Delete. Properties: model, speed, heading, path type (AmbientEditOptions).
 ##   Tram        (a controlled tram: position, direction, speed; it follows the rails) Move, Rotate, Speed, Delete as for an
 ##               ambient, without path nodes. Properties: speed, heading (TrainEditOptions).
 ##   Shortcut    (an AI shortcut) Move (drag a node, snapped to the bound), Add node (click a segment: a node is inserted

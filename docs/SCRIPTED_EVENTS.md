@@ -57,7 +57,7 @@ A panel under the 3D view that shows every trigger and what it starts, and lets 
 
 * **Left column**: the timed triggers first, sorted by their timer, each with a bar on one shared time axis (0, half, max), so what
   fires when reads off the screen. Then the trigger lines. Each card shows how many events the trigger has.
-* **Right column**: the controlled ambients (a red note when "needs trigger" is on and nothing starts the vehicle), then every
+* **Right column**: the controlled ambients (a note saying whether a trigger starts the vehicle), then every
   `Event` line the editor cannot resolve (type 12 = trams, 16, 22 ... kept raw: the graph does not resolve trams yet, the Connect subtool does), then ambients that are named but do not exist.
 * **Curves**: one per `Event` line. The ones of the selected trigger / ambient (or the one under the mouse) are bright, the rest fade.
 * **Connect**: drag from the dot of a trigger onto an ambient, or from an ambient onto a trigger. This adds `Event 10 <index>` to the
@@ -84,11 +84,11 @@ It rests on the same unverified guess as everything else here: `Event 10 N` star
   degree steps). Without a drag the vehicle turns towards the first path node.
 * **Following clicks**: one path node each (rubber band from the last node). Enter / double click finishes, Esc cancels, Backspace
   removes the last node (none left: the vehicle). Switching subtool or tool finishes the ambient.
-* **Row 3**: model, path speed, motion path type, needs trigger. Changing them while placing updates the ambient being placed.
+* **Row 3**: model, path speed, motion path type. Changing them while placing updates the ambient being placed.
 * The result is ONE undo step (`AmbientActions.add`) and is selected.
 
 **Edit tool (key 2)** with an ambient selected: Move (Alt: with its path), Rotate, Path nodes (drag / insert on a segment / Shift+click
-delete / Ctrl+click append), Speed (drag up / down), Delete; row 3 has model, speed, heading, path type and needs trigger.
+delete / Ctrl+click append), Speed (drag up / down), Delete; row 3 has model, speed, heading and path type.
 
 Code: `scripts/model/events/controlled_ambient.gd` (model, parse, write), `scripts/tools/scripted_events_tool.gd` (placing),
 `ambient_actions.gd`, `ambient_util.gd`, `ambient_tool_options.gd`, `ambient_edit_options.gd`, the Edit tool hooks in `edit_tool.gd`,

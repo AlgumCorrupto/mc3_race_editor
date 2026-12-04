@@ -119,6 +119,8 @@ func is_dirty() -> bool:
 	return history.is_dirty()
 
 func _set_race(r: RaceData) -> void:
+	for o in r.opponents:
+		OpponentTraits.fill_personality(o, r) # no opponent is left with an unset personality entry
 	if race != null and race.changed.is_connected(_on_race_changed):
 		race.changed.disconnect(_on_race_changed)
 	race = r

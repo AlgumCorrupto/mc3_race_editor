@@ -104,4 +104,11 @@ func _check(race: RaceData) -> PackedStringArray:
 				c.do_it(race)
 		if OpponentTraits.personality_value(o, "UseNitro") != "" or OpponentTraits.personality_value(o, "UseBurnoutStart") != "":
 			problems.append("personality not removed")
+
+	# --- fill_personality (what opening a race does): every entry exists again, none is left unset
+	for o in race.opponents:
+		OpponentTraits.fill_personality(o, race)
+		for key in OpponentTraits.PERSONALITY_KEYS:
+			if OpponentTraits.personality_value(o, key) != OpponentTraits.PERSONALITY_DEFAULT:
+				problems.append("personality %s not filled in" % key)
 	return problems

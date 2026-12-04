@@ -20,7 +20,8 @@ extends ScriptedEvent
 ##    whole race), so it is kept per node and new nodes copy what the race already uses (`default_node_value`).
 ##  * the four values in front of the speed are kept as read (`flags`). Their meaning is only guessed from the MC2
 ##    exporter and the samples: [0] stop after the path, [1] needs a trigger to start, [2] unknown, [3] has a path
-##    (parked cars have 0 and speed 0).
+##    (parked cars have 0 and speed 0). [1] is never set by hand: it is written as 1 when a trigger starts the ambient
+##    and as 0 when none does (`serialize_for`, fed by TriggerLinks.is_started).
 ##  * path node directions are unit vectors (the way the vehicle faces at that node).
 ##
 ## An untouched block is written back byte for byte (`keep_source`); an edited one is written from the fields.
@@ -103,7 +104,8 @@ var yaw: float:
 		var h := sqrt(maxf(0.0, 1.0 - direction.y * direction.y))
 		direction = Vector3(sin(value) * h, direction.y, cos(value) * h)
 
-## Flag [1] of Properties: the vehicle only starts when a trigger says so.
+## Flag [1] of Properties: the vehicle only starts when a trigger says so. As READ from the file / project: the
+## editor does not edit it, the file gets it from the links on export (see `serialize_for`).
 var needs_trigger: bool:
 	get:
 		return flags.size() > FLAG_NEEDS_TRIGGER and flags[FLAG_NEEDS_TRIGGER] != "0"
@@ -260,16 +262,27 @@ func signature() -> String:
 		parts.append("%s/%.6f" % [_v(n.direction), n.speed])
 	return "|".join(parts)
 
-## The block as it goes into the .rac (header line included).
+## The block as it goes into the .rac (header line included), with the flag as stored.
 func serialize() -> PackedStringArray:
+	return serialize_for(needs_trigger)
+
+## The block as it goes into the .rac. `started` = a trigger starts this ambient (TriggerLinks.is_started): the "needs
+## trigger" flag is written as 1 then and as 0 otherwise, so it can never disagree with the links. A block that was
+## read from a file and is untouched is written back byte for byte while its flag already agrees.
+func serialize_for(started: bool) -> PackedStringArray:
 	var src := source_lines()
-	if not src.is_empty():
+	if not src.is_empty() and started == needs_trigger:
 		return src
+	var f := flags.duplicate()
+	while f.size() <= FLAG_NEEDS_TRIGGER:
+		f.append("0")
+	if started != needs_trigger:
+		f[FLAG_NEEDS_TRIGGER] = "1" if started else "0"
 	var out := PackedStringArray()
 	out.append("ControlledAmbient ")
 	out.append("{")
 	out.append("\tPosDir %s  %s " % [TextUtil.v3(position), TextUtil.v3(direction)])
-	var props := "\tProperties %s %s  %s  " % [vehicle, "  ".join(flags), TextUtil.f(speed)]
+	var props := "\tProperties %s %s  %s  " % [vehicle, "  ".join(f), TextUtil.f(speed)]
 	if not tail_tokens.is_empty():
 		props += "  ".join(tail_tokens) + "  "
 	props += "MotionPathType  " + motion_path_type

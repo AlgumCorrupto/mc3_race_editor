@@ -12,7 +12,7 @@ extends EditorTool
 ##                       following click adds a node of its path. Enter or a double click finishes, Esc cancels,
 ##                       Backspace removes the last node. The result is ONE undo step (AmbientActions.add) and is
 ##                       selected: the Edit tool (2) moves / turns it, moves its path nodes and changes its speed.
-##                       Row 3: model, path speed, motion path type, needs trigger (AmbientToolOptions).
+##                       Row 3: model, path speed, motion path type (AmbientToolOptions).
 ##   Controlled tram     a tram / train (`ControlledTrain`). It has no path of its own, it follows the railroad roads, so
 ##                       one click-drag is all: press puts it on the ground, drag turns it (Shift = 15 degree steps),
 ##                       release adds it (ONE undo step, selected). Esc while holding cancels. Row 3: speed
@@ -58,7 +58,6 @@ enum Stage { IDLE, AIMING, PATH } ## nothing placed / vehicle down, button held 
 var model_name: String = "" ## "" = the default of AmbientDraw.vehicle_names()
 var speed: float = ControlledAmbient.DEFAULT_SPEED
 var motion_type: String = "StartToEndPath"
-var needs_trigger: bool = false
 var _stage := Stage.IDLE
 var _amb_pos := Vector3.ZERO ## the vehicle being placed
 var _amb_yaw: float = 0.0 ## its heading (radians, atan2(x, z))
@@ -424,7 +423,7 @@ func _free_live() -> void:
 #   click ...        add path nodes, one per click
 #   Enter / double click   finish (ONE undo step, the new ambient is selected); Esc cancels;
 #                    Backspace removes the last node (with no node left: the vehicle); changing subtool / tool finishes
-# The ambient is created with AmbientActions.create from the row 3 settings (model, speed, path type, needs trigger).
+# The ambient is created with AmbientActions.create from the row 3 settings (model, speed, path type).
 # ======================================================================
 
 ## The model of the next ambient: the picked one, else the default.
@@ -558,7 +557,7 @@ func _finish_ambient() -> void:
 	if _stage == Stage.IDLE:
 		return
 	var yaw := _draft_yaw()
-	var a := AmbientActions.create(current_model(), _amb_pos, yaw, speed, motion_type, needs_trigger, _amb_nodes)
+	var a := AmbientActions.create(current_model(), _amb_pos, yaw, speed, motion_type, _amb_nodes)
 	_last_yaw = yaw
 	_reset_ambient()
 	AmbientActions.add(a)

@@ -61,7 +61,7 @@ func _actions() -> void:
 	TrainActions.add(tr1)
 	var i1 := base_trams + 1
 	var no_path: Array[Vector3] = []
-	var amb := AmbientActions.create("va_civic_sh", Vector3(0, 0, 30), 0.0, 20.0, "StartToEndPath", false, no_path)
+	var amb := AmbientActions.create("va_civic_sh", Vector3(0, 0, 30), 0.0, 20.0, "StartToEndPath", no_path)
 	AmbientActions.add(amb)
 	var t := TriggerLinks.add_timer(5.0)
 

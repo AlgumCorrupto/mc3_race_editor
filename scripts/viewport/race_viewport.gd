@@ -115,7 +115,6 @@ func _ready() -> void:
 
 	viewport.add_child(BoundRenderer.new())
 	viewport.add_child(AibRenderer.new())
-	viewport.add_child(VaLayer.new()) # PROVISIONAL (docs/VA_PROVISIONAL.md): remove with scripts/va/
 
 	_preview_mat = StandardMaterial3D.new()
 	_preview_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

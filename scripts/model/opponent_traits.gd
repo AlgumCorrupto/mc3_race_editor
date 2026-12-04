@@ -16,6 +16,9 @@ extends RefCounted
 const NON_COMPETITOR := "NonCompetitorAi"
 const NUM_PERSONALITY := "numPersonality"
 const PERSONALITY := "Personality"
+## The personality entries every opponent carries: the editor never leaves one out (-1 = the game's default).
+const PERSONALITY_KEYS := ["UseNitro", "UseBurnoutStart"]
+const PERSONALITY_DEFAULT := "-1"
 
 # ------------------------------------------------------------------ scanning
 
@@ -159,3 +162,12 @@ static func set_personality(o: OpponentData, key: String, value: String) -> Edit
 		both.append_array(block)
 		ops.append({"lo": lo, "hi": hi, "lines": both})
 	return OpponentLinesCommand.new(o, ops, "Set personality %s" % key)
+
+## Gives `o` every personality entry it does not have yet (value -1 = the game's default), so no opponent is ever
+## left with an unset one. Applied straight away, not as an undo step: used when a race is opened.
+static func fill_personality(o: OpponentData, race: RaceData) -> void:
+	for key in PERSONALITY_KEYS:
+		if personality_value(o, key) == "":
+			var cmd := set_personality(o, key, PERSONALITY_DEFAULT)
+			if cmd != null:
+				cmd.do_it(race)

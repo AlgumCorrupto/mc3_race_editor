@@ -10,13 +10,21 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL: ", what)
 		failures += 1
 
+## Token of the "needs trigger" flag (the 4th one of the Properties line) as the export writes it for `a`.
+func _flag(a: ControlledAmbient) -> String:
+	for line in a.serialize_for(TriggerLinks.is_started(a)):
+		var tk := TextUtil.tokens(line)
+		if tk.size() > 3 and tk[0] == "Properties":
+			return tk[3]
+	return ""
+
 func _initialize() -> void:
 	Editor.history.clear()
 	var race := Editor.race
 	var path0: Array[Vector3] = [Vector3(0, 0, 50)]
 	var path1: Array[Vector3] = []
-	var a0 := AmbientActions.create("va_civic_sh", Vector3(0, 0, 0), 0.0, 20.0, "StartToEndPath", true, path0)
-	var a1 := AmbientActions.create("va_taxi_d", Vector3(30, 0, 0), 0.0, 20.0, "StartToEndPath", false, path1)
+	var a0 := AmbientActions.create("va_civic_sh", Vector3(0, 0, 0), 0.0, 20.0, "StartToEndPath", path0)
+	var a1 := AmbientActions.create("va_taxi_d", Vector3(30, 0, 0), 0.0, 20.0, "StartToEndPath", path1)
 	AmbientActions.add(a0)
 	AmbientActions.add(a1)
 	var base_timers := race.timer_triggers.size()
@@ -31,12 +39,13 @@ func _initialize() -> void:
 	check(race.timer_triggers.size() == base_timers + 1, "one undo removes one timer")
 	Editor.history.redo()
 
-	# a0 needs a trigger and nothing starts it: that is a warning.
+	# Nothing starts a0 yet: no warning (an ambient without a trigger runs from the start), and the flag is written 0.
 	var warned := false
 	for w in TriggerLinks.warnings():
 		if w["item"] == a0:
 			warned = true
-	check(warned, "an ambient that needs a trigger and has none is reported")
+	check(not warned, "an ambient no trigger starts is not reported")
+	check(not TriggerLinks.is_started(a0) and _flag(a0) == "0", "not started by a trigger: needs-trigger flag written 0")
 
 	# Linking: Event 10 <index>, ONE undo step, no duplicates.
 	var e := TriggerLinks.link(t_early, a0)
@@ -47,11 +56,8 @@ func _initialize() -> void:
 	check(starters.size() == 1 and starters[0] == t_early, "triggers_for lists the trigger")
 	var started := TriggerLinks.ambients_of(t_early)
 	check(started.size() == 1 and started[0] == a0, "ambients_of lists the ambient")
-	var warned_after := false
-	for w in TriggerLinks.warnings():
-		if w["item"] == a0:
-			warned_after = true
-	check(not warned_after, "the warning is gone once a trigger starts it")
+	check(TriggerLinks.is_started(a0) and _flag(a0) == "1", "started by a trigger: needs-trigger flag written 1 automatically")
+	check(not TriggerLinks.is_started(a1) and _flag(a1) == "0", "an ambient no trigger starts keeps flag 0")
 
 	# A second link copies what follows the index of an existing Event 10.
 	e.args = PackedStringArray(["0", "7", "7"])
@@ -69,8 +75,10 @@ func _initialize() -> void:
 	# Unlink: ONE undo step.
 	TriggerLinks.unlink(t_early, e)
 	check(t_early.events.is_empty(), "unlink removes the event")
+	check(not TriggerLinks.is_started(a0) and _flag(a0) == "0", "unlinked: the flag goes back to 0")
 	Editor.history.undo()
 	check(t_early.events.size() == 1, "undo brings the link back")
+	check(TriggerLinks.is_started(a0) and _flag(a0) == "1", "undo: the flag is 1 again")
 
 	# A link to an ambient that is not there is reported, and is not resolved.
 	var ghost := EventData.new()

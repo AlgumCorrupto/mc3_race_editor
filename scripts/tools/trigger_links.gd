@@ -121,6 +121,14 @@ static func event_for(t: TriggerData, target: Object, race: RaceData = null) -> 
 static func is_linked(t: TriggerData, target: Object, race: RaceData = null) -> bool:
 	return event_for(t, target, race) != null
 
+## True when at least one trigger starts the ambient. This IS the ambient's "needs trigger" flag: the export writes 1
+## for a started ambient and 0 for one that no trigger starts (there is no switch for it in the editor).
+static func is_started(a: ControlledAmbient, race: RaceData = null) -> bool:
+	for t in all_triggers(race):
+		if event_for(t, a, race) != null:
+			return true
+	return false
+
 ## Triggers that start `target` (an ambient, a tram or an opponent), in all_triggers() order.
 static func triggers_for(target: Object, race: RaceData = null) -> Array[TriggerData]:
 	var out: Array[TriggerData] = []
@@ -175,10 +183,6 @@ static func raw_text(e: EventData) -> String:
 static func warnings(race: RaceData = null) -> Array[Dictionary]:
 	var r := race if race != null else Editor.race
 	var out: Array[Dictionary] = []
-	for i in r.ambients.size():
-		var a := r.ambients[i]
-		if a.needs_trigger and triggers_for(a, r).is_empty():
-			out.append({"text": "Ambient %d (%s) needs a trigger but none starts it" % [i, a.vehicle], "item": a})
 	# Every tram of the sample races is started by a trigger (33 of 33 races), so one that is not is probably a mistake.
 	for i in r.trains.size():
 		if triggers_for(r.trains[i], r).is_empty():
