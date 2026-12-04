@@ -1,0 +1,8 @@
+# converted by mod2obj.py
+newmtl l_inst_6laneroad_offramp_x:l_roads_fwy_wall04_x_SG
+Ka 0.000000 0.000000 0.000000
+Kd 0.800000 0.800000 0.800000
+Ks 0.000000 0.000000 0.000000
+d 1.0
+illum 1
+map_Kd l_roads_fwy_wall04_x.png

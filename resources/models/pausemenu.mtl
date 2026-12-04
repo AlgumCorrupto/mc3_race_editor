@@ -1,0 +1,15 @@
+# converted by mod2obj.py
+newmtl lambert3SG
+Ka 0.000000 0.000000 0.000000
+Kd 0.380778 0.611200 0.584509
+Ks 0.000000 0.000000 0.000000
+d 1.0
+illum 1
+
+newmtl lambert5SG
+Ka 0.000000 0.000000 0.000000
+Kd 0.800000 0.800000 0.800000
+Ks 0.000000 0.000000 0.000000
+d 1.0
+illum 1
+map_Kd PauseBorderTransCheck.png

@@ -1,0 +1,32 @@
+# converted by mod2obj.py
+newmtl l_inst_PoliceH500_x:l_inst_helicopter_x:lambert2SG
+Ka 0.000000 0.000000 0.000000
+Kd 0.800000 0.800000 0.800000
+Ks 0.000000 0.000000 0.000000
+d 1.0
+illum 1
+map_Kd l_shared_helicoptor.png
+
+newmtl l_inst_PoliceH500_x:lambert2SG
+Ka 0.000000 0.000000 0.000000
+Kd 0.800000 0.800000 0.800000
+Ks 0.000000 0.000000 0.000000
+d 1.0
+illum 1
+map_Kd l_shared_chop_01.png
+
+newmtl l_inst_PoliceH500_x:lambert3SG
+Ka 0.000000 0.000000 0.000000
+Kd 0.800000 0.800000 0.800000
+Ks 0.000000 0.000000 0.000000
+d 1.0
+illum 1
+map_Kd l_shared_win54.png
+
+newmtl l_inst_PoliceH500_x:lambert4SG
+Ka 0.000000 0.000000 0.000000
+Kd 0.800000 0.800000 0.800000
+Ks 0.000000 0.000000 0.000000
+d 1.0
+illum 1
+map_Kd l_shared_metal02.png
