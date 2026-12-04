@@ -1,2 +1,7 @@
 .godot/
 *.import
+
+# build outputs
+/build/linux/
+/build/windows/
+/dist/

@@ -1,0 +1,205 @@
+name: Build Race Editor
+
+# 1. builds STRIPPED Godot export templates from source (flags in build/godot_custom.py)
+# 2. runs the headless tests that need no game files
+# 3. exports Linux + Windows binaries with those templates
+# 4. attaches the zips to a GitHub Release when a tag "v*" is pushed
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      godot_version:
+        description: "Godot tag to build templates from (must match the editor used to export)"
+        default: "4.7.1-stable"
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: ${{ inputs.godot_version || '4.7.1-stable' }}
+  SCONS_CACHE: ${{ github.workspace }}/.scons_cache
+  SCONS_CACHE_LIMIT: 3072 # MB
+
+jobs:
+  templates:
+    name: Templates (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-22.04 # old glibc -> binary runs on most distros
+          - name: windows
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: godotengine/godot
+          ref: ${{ env.GODOT_VERSION }}
+          path: godot-src
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install SCons
+        run: python -m pip install scons
+
+      - name: Install Linux build dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config \
+            libx11-dev libxcursor-dev libxinerama-dev libxi-dev libxrandr-dev \
+            libgl1-mesa-dev libglu1-mesa-dev \
+            libwayland-dev libwayland-bin libxkbcommon-dev
+
+      - name: Restore SCons cache
+        uses: actions/cache@v4
+        with:
+          path: .scons_cache
+          key: scons-${{ matrix.name }}-${{ env.GODOT_VERSION }}-${{ hashFiles('build/godot_custom.py') }}
+          restore-keys: |
+            scons-${{ matrix.name }}-${{ env.GODOT_VERSION }}-
+            scons-${{ matrix.name }}-
+
+      - name: Apply stripped-down feature set
+        shell: bash
+        run: cp build/godot_custom.py godot-src/custom.py
+
+      - name: Build template (Linux)
+        if: matrix.name == 'linux'
+        shell: bash
+        working-directory: godot-src
+        run: |
+          scons platform=linuxbsd target=template_release arch=x86_64 \
+            vulkan=yes opengl3=yes x11=yes wayland=yes \
+            alsa=no pulseaudio=no speechd=no udev=no \
+            -j"$(nproc)"
+
+      - name: Build template (Windows)
+        if: matrix.name == 'windows'
+        shell: bash
+        working-directory: godot-src
+        run: |
+          scons platform=windows target=template_release arch=x86_64 \
+            vulkan=yes opengl3=yes d3d12=no \
+            -j"$(nproc)"
+
+      - name: Collect template under the name the exporter expects
+        shell: bash
+        run: |
+          mkdir dist
+          ls -lh godot-src/bin
+          if [ "${{ matrix.name }}" = linux ]; then
+            strip --strip-unneeded godot-src/bin/godot.linuxbsd.template_release.x86_64 || true
+            cp godot-src/bin/godot.linuxbsd.template_release.x86_64 dist/linux_release.x86_64
+          else
+            cp godot-src/bin/godot.windows.template_release.x86_64.exe dist/windows_release_x86_64.exe
+            if [ -f godot-src/bin/godot.windows.template_release.x86_64.console.exe ]; then
+              cp godot-src/bin/godot.windows.template_release.x86_64.console.exe dist/windows_release_x86_64_console.exe
+            fi
+          fi
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: templates-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  export:
+    name: Test + export
+    needs: templates
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write # needed to create the release on tags
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: templates-*
+          merge-multiple: true
+          path: tpl
+
+      - name: Install official Godot editor (only used to import + export)
+        run: |
+          curl -fsSL -o godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo install -m 755 "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+
+      - name: Install the custom templates
+        run: |
+          VER_DIR="${GODOT_VERSION/-/.}" # 4.7.1-stable -> 4.7.1.stable
+          TPL="$HOME/.local/share/godot/export_templates/$VER_DIR"
+          mkdir -p "$TPL"
+          cp tpl/* "$TPL/"
+          echo "$VER_DIR" > "$TPL/version.txt"
+          ls -lh "$TPL"
+
+      - name: Import project (.godot/ and *.import are not in git)
+        run: |
+          # first run builds the class cache; it can exit non-zero on a cold start
+          godot --headless --path . --import || true
+          test -d .godot
+
+      - name: Headless tests (the ones that need no game files)
+        run: |
+          for t in route_header route route_import shortcut simple_route split_edge trigger_graph trigger; do
+            [ -f "tests/${t}_test.gd" ] || continue
+            # route_import_test also wants .rac files; its synthetic part runs without them
+            echo "::group::${t}_test"
+            godot --headless --path . -s "tests/${t}_test.gd" || { echo "::error::${t}_test failed"; exit 1; }
+            echo "::endgroup::"
+          done
+
+      - name: Export Linux
+        run: |
+          mkdir -p build/linux
+          godot --headless --path . --export-release "Linux x86_64" build/linux/RaceEditor.x86_64
+          test -s build/linux/RaceEditor.x86_64
+
+      - name: Export Windows
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows x86_64" build/windows/RaceEditor.exe
+          test -s build/windows/RaceEditor.exe
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          chmod +x build/linux/RaceEditor.x86_64
+          (cd build/linux   && zip -9 ../../dist/RaceEditor-linux-x86_64.zip   RaceEditor.x86_64)
+          (cd build/windows && zip -9 ../../dist/RaceEditor-windows-x86_64.zip RaceEditor.exe)
+          {
+            echo "### Binaries (Godot ${GODOT_VERSION}, stripped templates)"
+            echo '```'
+            ls -lh build/linux/RaceEditor.x86_64 build/windows/RaceEditor.exe dist/*.zip
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: race-editor
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true

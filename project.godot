@@ -30,3 +30,7 @@ Editor="*res://scripts/core/editor_context.gd"
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+
+[physics]
+
+3d/physics_engine="GodotPhysics3D"
