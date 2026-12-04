@@ -344,12 +344,12 @@ editor load that city's data (road overrides, collision mesh, traffic network) a
 weathers are listed in `scripts/model/cities.gd` (only values seen in the samples so far).
 
 ## Camera controls
-WASD / Q / E move, **right mouse drag pans**, **Alt + right mouse drag rotates** (in place), Alt + Shift + right mouse
+WASD / Q / E move, **right mouse drag rotates** (in place), **Alt + right mouse drag pans**, Alt + Shift + right mouse
 orbits around the selection / focus point, wheel dollies, Shift speeds things up, F frames the selection.
 
 ## Display scaling
 The window does not use stretch mode (it blurs everything). `Settings.ui_scale` (Options > General, 0 = auto from
-screen scale/DPI) sets the window content scale factor, and `RaceViewport` renders its SubViewport at physical
+screen scale/DPI; Ctrl + Plus / Ctrl + Minus change it in 0.25 steps and save it) sets the window content scale factor, and `RaceViewport` renders its SubViewport at physical
 pixel size and shows it through a TextureRect, so both the UI and the 3D view stay sharp.
 
 ## Not implemented (by request)

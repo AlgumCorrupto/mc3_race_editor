@@ -2,6 +2,7 @@ extends Node
 ## Autoload "Settings": persistent user preferences (ConfigFile in user://).
 
 signal changed
+signal ui_scale_changed ## only the UI scale changed (no scene rebuild needed)
 
 const PATH := "user://settings.cfg"
 const MAX_RECENT := 10
@@ -80,6 +81,16 @@ func remember_city(city: String) -> void:
 	cfg.load(PATH) # keeps the other values; a missing file is fine
 	cfg.set_value("general", "last_city", city)
 	cfg.save(PATH)
+
+## Set and persist only the UI scale (Ctrl + Plus / Minus). Like remember_city it does not
+## emit `changed`, which would rebuild the renderers.
+func set_ui_scale(value: float) -> void:
+	ui_scale = value
+	var cfg := ConfigFile.new()
+	cfg.load(PATH) # keeps the other values; a missing file is fine
+	cfg.set_value("general", "ui_scale", ui_scale)
+	cfg.save(PATH)
+	ui_scale_changed.emit()
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()

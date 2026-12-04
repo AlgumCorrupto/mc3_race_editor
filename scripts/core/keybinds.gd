@@ -27,8 +27,8 @@ static func table() -> Array:
 	return [
 		["Camera", "W / A / S / D", "Move forward / left / back / right"],
 		["Camera", "Q / E", "Move down / up"],
-		["Camera", "Right Mouse + drag", "Pan (translate the camera)"],
-		["Camera", "Alt + Right Mouse + drag", "Rotate the camera"],
+		["Camera", "Right Mouse + drag", "Rotate the camera (free look)"],
+		["Camera", "Alt + Right Mouse + drag", "Pan (translate the camera)"],
 		["Camera", "Alt + Shift + Right Mouse + drag", "Orbit around selection / focus point"],
 		["Camera", "Mouse Wheel", "Dolly forward / back"],
 		["Camera", "Shift (held)", "Move faster"],
@@ -92,4 +92,5 @@ static func table() -> Array:
 		["File", "Ctrl + Shift + S", "Save As"],
 		["Edit", "Ctrl + Z", "Undo"],
 		["Edit", "Ctrl + Y  /  Ctrl + Shift + Z", "Redo"],
+		["View", "Ctrl + Plus / Ctrl + Minus", "Increase / decrease the UI scale (saved in the settings)"],
 	]

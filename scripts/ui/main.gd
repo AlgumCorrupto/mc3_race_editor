@@ -40,6 +40,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_apply_ui_scale()
 	Settings.changed.connect(_apply_ui_scale)
+	Settings.ui_scale_changed.connect(_apply_ui_scale)
 	_build_layout()
 	_build_dialogs()
 	Editor.dirty_changed.connect(_on_state_changed)
@@ -67,6 +68,15 @@ func _apply_ui_scale() -> void:
 				f = snappedf(dpi / 96.0, 0.25)
 		f = clampf(f, 1.0, 4.0)
 	get_window().content_scale_factor = f
+
+## Ctrl + Plus / Minus: change the UI scale by 0.25 and save it (also when it was on auto).
+func _step_ui_scale(dir: int) -> void:
+	var cur := get_window().content_scale_factor
+	var f := clampf(snappedf(cur + 0.25 * dir, 0.25), 0.5, 4.0)
+	if is_equal_approx(f, cur):
+		return
+	Settings.set_ui_scale(f)
+	_set_status("UI scale: %d%%" % roundi(f * 100.0))
 
 # ------------------------------------------------------------------ layout
 
@@ -468,6 +478,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# accelerators handle them first when they fire; see _edit_action_ok).
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or not (k.ctrl_pressed or k.meta_pressed):
+		return
+	# Ctrl + Plus / Minus: UI scale (works everywhere, also in text fields)
+	var step := 0
+	match k.keycode:
+		KEY_MINUS, KEY_KP_SUBTRACT: step = -1
+		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD: step = 1
+	if step != 0:
+		_step_ui_scale(step)
+		get_viewport().set_input_as_handled()
 		return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:

@@ -25,7 +25,7 @@ func _ready() -> void:
 		+ "[b]Getting started[/b]\n" \
 		+ "  1. Open [b]Options[/b] and set the path to your game.\n" \
 		+ "  2. Use [b]File > Open[/b] to load a .racep project or import a game .rac (its .rinf is loaded alongside). Use [b]File > Browse Races[/b] to import races from, or export the open race to, the game's .loc / .locinf lists (it writes the .rac + .rinf too).\n" \
-		+ "  3. Move with WASD / Q / E; drag with the right mouse button to pan, Alt + right mouse to rotate the camera.\n\n" \
+		+ "  3. Move with WASD / Q / E; drag with the right mouse button to rotate the camera, Alt + right mouse to pan.\n\n" \
 		+ "See [b]Help > Keybinds[/b] for all shortcuts."
 	box.add_child(text)
 

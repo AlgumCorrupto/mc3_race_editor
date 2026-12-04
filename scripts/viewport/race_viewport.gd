@@ -206,7 +206,7 @@ func _process(delta: float) -> void:
 	_grid.global_position = Vector3(camera.global_position.x, 0.05, camera.global_position.z)
 	var focus := get_viewport().gui_get_focus_owner()
 	var typing := focus is LineEdit or focus is TextEdit or focus is SpinBox
-	# Ctrl/Meta (and a lone Alt) mean a shortcut, not flying. But Alt is part of the rotate/orbit
+	# Ctrl/Meta (and a lone Alt) mean a shortcut, not flying. But Alt is part of the pan/orbit
 	# gestures (Alt + RMB), and WASD must keep working while those are held.
 	var mods := Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) \
 		or (Input.is_key_pressed(KEY_ALT) and not camera.dragging())

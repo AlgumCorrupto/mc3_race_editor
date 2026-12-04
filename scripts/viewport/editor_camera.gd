@@ -1,6 +1,6 @@
 class_name EditorCamera
 extends Camera3D
-## Editor camera: WASD + Q/E move, RMB drag pans, Alt+RMB drag rotates,
+## Editor camera: WASD + Q/E move, RMB drag rotates (free look), Alt+RMB drag pans,
 ## Alt+Shift+RMB drag orbits around the selection / focus point, wheel dolly.
 ## Top-down mode (`top_down`, Settings.top_down_camera): still a perspective camera but looking
 ## straight down with a fixed orientation (map -Z is screen up). W/A/S/D move over the map,
@@ -86,7 +86,7 @@ func set_top_down(on: bool) -> void:
 			var back := Vector3(-sin(yaw), 0, -cos(yaw)) # horizontal forward of the restored view
 			goal_position -= back * (maxf(goal_position.y, 1.0) / tan(-pitch))
 
-## Start a right-mouse drag. Plain = pan, Alt = rotate, Alt+Shift = orbit.
+## Start a right-mouse drag. Plain = rotate, Alt = pan, Alt+Shift = orbit.
 ## Top-down: always a pan (rotating / orbiting is disabled).
 func begin_drag(alt: bool, shift: bool) -> void:
 	if top_down:
@@ -94,8 +94,8 @@ func begin_drag(alt: bool, shift: bool) -> void:
 		rotating = false
 		orbiting = false
 		return
-	panning = not alt
-	rotating = alt and not shift
+	panning = alt and not shift
+	rotating = not alt
 	orbiting = alt and shift
 	if orbiting:
 		pivot = _focus_point()
