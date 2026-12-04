@@ -45,7 +45,7 @@ static var _cache: Array[RaceMode] = []
 static func all() -> Array[RaceMode]:
 	if _cache.is_empty():
 		_cache = [
-			_make("sprint", "Sprint", "Ordered checkpoints, point to point.",
+			_make("sprint", "Ordered", "Ordered checkpoints, point to point.",
 				"cp_ordered", true, false, true, []),
 			_make("circuit", "Circuit", "Ordered checkpoints, repeated for several laps.",
 				"cp_ordered", true, true, false,

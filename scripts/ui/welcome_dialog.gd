@@ -19,7 +19,7 @@ func _ready() -> void:
 	text.fit_content = true
 	text.custom_minimum_size = Vector2(520, 220)
 	text.text = "[b]Race Editor[/b] is a tool for creating and editing races.\n\n" \
-		+ "A race is a chain of [b]checkpoints[/b] with a [b]mode[/b] (sprint, circuit, unordered, ...), " \
+		+ "A race is a chain of [b]checkpoints[/b] with a [b]mode[/b] (ordered, circuit, unordered, ...), " \
 		+ "opponents and the paths the AI follows, shortcuts, and [b]scripted events[/b] fired when the " \
 		+ "player crosses a trigger line.\n\n" \
 		+ "[b]Getting started[/b]\n" \

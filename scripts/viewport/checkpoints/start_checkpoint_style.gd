@@ -1,6 +1,6 @@
 class_name StartCheckpointStyle
 extends CheckpointStyle
-## First checkpoint. Green, labelled "S". Ordered races (sprint, circuit, track) show an arrow in
+## First checkpoint. Green, labelled "S". Ordered races (ordered, circuit, track) show an arrow in
 ## the checkpoint colour pointing at the next checkpoint; unordered races show no model.
 
 func _init() -> void:

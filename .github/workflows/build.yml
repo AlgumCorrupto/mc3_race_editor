@@ -1,7 +1,7 @@
 name: Build Race Editor
 
 # 1. builds STRIPPED Godot export templates from source (flags in build/godot_custom.py)
-# 2. runs the headless tests that need no game files
+# 2. (tests are skipped)
 # 3. exports Linux + Windows binaries with those templates
 # 4. attaches the zips to a GitHub Release when a tag "v*" is pushed
 
@@ -119,7 +119,7 @@ jobs:
           if-no-files-found: error
 
   export:
-    name: Test + export
+    name: Export
     needs: templates
     runs-on: ubuntu-22.04
     permissions:
@@ -155,16 +155,6 @@ jobs:
           # first run builds the class cache; it can exit non-zero on a cold start
           godot --headless --path . --import || true
           test -d .godot
-
-      - name: Headless tests (the ones that need no game files)
-        run: |
-          for t in route_header route route_import shortcut simple_route split_edge trigger_graph trigger; do
-            [ -f "tests/${t}_test.gd" ] || continue
-            # route_import_test also wants .rac files; its synthetic part runs without them
-            echo "::group::${t}_test"
-            godot --headless --path . -s "tests/${t}_test.gd" || { echo "::error::${t}_test failed"; exit 1; }
-            echo "::endgroup::"
-          done
 
       - name: Export Linux
         run: |

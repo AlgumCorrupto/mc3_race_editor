@@ -145,7 +145,7 @@ edge (`RouteActions.add_ghost`, an equal share like Connect) and selects it for 
   (ControlledAmbient, ClosedRoads, AmbientRoads, cameras, cutscenes, trains, FinishingGrid, CopImmune, sounds...).
   Opponent `Route` blocks are modelled (`RouteData`, see AI paths below); an untouched route is written back byte for byte.
 * Some files split shortcuts into two `NumShortcut` sections (balboa); on save they merge into one.
-* Mode is derived: `cp_unordered` -> Unordered, `ordered_track` -> Track, `cp_ordered` with laps>1 -> Circuit, else Sprint.
+* Mode is derived: `cp_unordered` -> Unordered, `ordered_track` -> Track, `cp_ordered` with laps>1 -> Circuit, else Ordered (id `sprint`, kept so saved projects still load).
 * `.rinf` is loaded/saved next to the `.rac`; `RaceType`, `NumLaps`, `OpponentCount`, `StartBeaconPosition` are synced from the race on save.
 * Checkpoint fields `param_a..d` and `EventData.args` are unnamed because their meaning isn't known yet.
 * Line endings are written as LF (`RaceFile.EOL`); the samples mix LF/CRLF. Verify the game accepts it.
@@ -312,11 +312,11 @@ How a checkpoint looks is decided by its role (`RaceMode.checkpoint_role`), thro
 (`RaceMode.checkpoint_style(index, count)`; classes in `scripts/viewport/checkpoints/`). A style stores the colour, builds the
 label from the index, and creates the **marker**: the model drawn inside the cylinder.
 
-| Style | Colour / label | Marker: sprint, circuit, track (ordered) | Marker: unordered |
+| Style | Colour / label | Marker: ordered, circuit, track (ordered) | Marker: unordered |
 |---|---|---|---|
 | `StartCheckpointStyle` (first) | green, "S" | `hud_arrow_01x_h` in the checkpoint colour, points at the next checkpoint and spins around that axis (none if there isn't one) | none |
 | `MiddleCheckpointStyle` | yellow-orange, its index | `hud_arrow_01x_h` in the checkpoint colour, points at the next checkpoint and spins around that axis | `hud_arrow_01x_h` that spins, around an axis that keeps changing |
-| `FinishCheckpointStyle` (last; sprint and unordered only) | red, "F" | `checker` (white), always faces the camera | same |
+| `FinishCheckpointStyle` (last; ordered and unordered only) | red, "F" | `checker` (white), always faces the camera | same |
 
 In circuit / track modes there is no finish: the last checkpoint is a `MiddleCheckpointStyle` (`RaceMode.finish_marker`), and
 since the loop is closed its arrow points back at the first checkpoint.
@@ -342,7 +342,7 @@ The marker's behaviour is a `CheckpointMarker` subclass: `NoMarker`, `PointToNex
 File > New... opens a dialog (city, mode, laps, time of day, weather). The city is a race property
 (`RaceInfo.city`, stored in the project and the .rinf): changing it in the Race panel is undoable and makes the
 editor load that city's data (road overrides, collision mesh, traffic network) and frame the view. Cities, times and
-weathers are listed in `scripts/model/cities.gd` (only values seen in the samples so far).
+weathers are listed in `scripts/model/cities.gd` (times: dusk / dawn / midnight; weathers: rainy / cloudy / clear).
 
 ## Camera controls
 WASD / Q / E move, **right mouse drag rotates** (in place), **Alt + right mouse drag pans**, Alt + Shift + right mouse
