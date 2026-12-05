@@ -515,7 +515,7 @@ func _draw_route_set(lines: ImmediateMesh, wps: Array[RouteWaypoint], edges: Arr
 			# so it never overlaps a straight leg between the same two waypoints.
 			for i in range(1, path.size()):
 				_edge_proxy(e, path[i - 1], path[i])
-			if _edge_labels_on():
+			if _edge_labels_on() and not RouteActions.probability_locked(e): # start edges have no probability
 				var text := "%.2f" % e.probability if e.to != null else "%.2f -> end" % e.probability
 				_edge_label(path, text, ec)
 

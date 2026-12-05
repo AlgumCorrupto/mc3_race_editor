@@ -33,7 +33,7 @@ overrides or ramifications any more (`RouteMerge.split` keeps the fullest route 
   A waypoint is never placed alone (a shortcut puts waypoints on its two roads and chains them to the route), and deleting something prunes whatever it cut off (`RouteActions.prune_disjoint`, one undo step).
 * **Shortcuts build the route.** Finishing a shortcut puts a waypoint on its source and destination roads (existing ones are reused) and the edge
   between them, following the shortcut. It must start on a road that already has a waypoint (the first shortcut can start anywhere), so the route
-  stays connected. **Enter** finishes a shortcut as the **END shortcut** (destination -1): its edge goes to the end of the route.
+  stays connected. The **End** subtool draws the **END shortcut** (destination -1): its edge goes to the end of the route.
   The **Start** subtool draws the **START shortcut** (source -1) from the grid slot of the selected opponent (else the first one) to the route's
   first intersection, so the AI drives the road instead of a straight line from the grid to the first waypoint (a plain `edge -1 N ... -1`).
   On export the editor now checks that every shortcut's first / last node sits on the road its id names (needs `<city>_city.aib`);
@@ -221,6 +221,9 @@ from a waypoint on the shortcut's source road to one on its destination road.
   removes the last point. Clicking the start intersection again does nothing. The hovered intersection gets a ring (green = would be
   used, grey = it is the start), a rubber band follows the cursor, and every pickable intersection is marked while the tool is active.
   Clicks that are not on an intersection while nothing is being drawn fall through to normal click-to-select.
+* **End** subtool: like New (click an intersection that is already on the route, click the ground to add points), but a click never finishes
+  the shortcut: an intersection under the cursor is just ground. **Enter** finishes it as the END shortcut (destination -1, needs at least one
+  ground point); its last spline is the path to the route's end. Esc cancels, Backspace / Del removes the last point.
 * The draft lives in the tool; nothing touches the race until the shortcut is finished. Finishing is **one undo step**
   (`ShortcutActions.add`). The new shortcut is selected. The Shortcut tool only adds the shortcut, its two waypoints and the edge between them.
 * **AI route:** a shortcut is only geometry; the AI uses it through an edge whose `shortcut` field is its index. Finishing a shortcut creates that
@@ -240,7 +243,7 @@ from a waypoint on the shortcut's source road to one on its destination road.
   waypoints that cannot be reached from the start, and about edges without a shortcut. All 4277 edges of the stock Tokyo races follow a shortcut.
 * **Editing existing shortcuts** lives in the **Edit tool** (2): select a shortcut and its subtools appear (nodes and segments are picked by
   distance on screen, 16 px, like intersections; every action is one undo step, and while a shortcut is selected every node of every shortcut
-  gets a handle, the selected shortcut's in yellow). The Shortcut tool itself only has **New** and **Start**:
+  gets a handle, the selected shortcut's in yellow). The Shortcut tool itself only has **New**, **Start** and **End**:
   * **Move**: drag a node (snaps to the bound unless "Snap to bound" is off). Esc cancels the drag. Pressing on a node also selects its shortcut (select any shortcut first to bring up these subtools).
     **Snap to intersection**: drag an inner node (or pull out a new one with Add node) near a street / freeway intersection and it jumps onto it (a green ring shows it; hold Alt to turn this off). Letting go there **divides the shortcut in two**: the first part now ends on that intersection, a new shortcut continues from it to the old destination, and the intersection becomes a waypoint of the AI route (the edges that followed the shortcut are divided too, probabilities kept). One undo step. A shortcut no route edge follows is only divided. End nodes never snap (they belong to their road).
   * **Add node**: click a segment: a node is inserted on it at the point you clicked (the shape does not change yet; drag it with Move). It copies

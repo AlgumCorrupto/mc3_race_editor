@@ -81,6 +81,7 @@ static func table() -> Array:
 		["Shortcut tool", "New subtool: click an intersection", "Start a shortcut there"],
 		["Shortcut tool", "Click the ground", "Add a point to the shortcut being drawn (snapped to the bound)"],
 		["Shortcut tool", "Click another intersection", "Finish the shortcut (one undo step); the AI route is not touched"],
+		["Shortcut tool", "End subtool: Enter", "Finish the END shortcut (clicking an intersection does not finish it); its last spline goes to the route's end"],
 		["Shortcut tool", "Esc / Backspace", "Cancel the shortcut being drawn / remove its last point"],
 		["Edit tool", "Shortcut > Move: drag a node", "Move a node of a shortcut, snapped to the bound (Esc cancels the drag)"],
 		["Edit tool", "Shortcut > Add node: click a segment", "Insert a node on that segment (then drag it with Move)"],

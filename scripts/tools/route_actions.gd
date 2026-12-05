@@ -98,6 +98,11 @@ static func matching_shortcut(opp: OpponentData, from: RouteWaypoint, to: RouteW
 			return i
 	return -1
 
+## A start edge (from the route's start, from == null) has no probability to edit: each racer takes its own start
+## shortcut to the first intersection, so these edges are not alternatives that have to add up to 1.
+static func probability_locked(e: RouteEdge) -> bool:
+	return e != null and e.from == null
+
 ## "start" / "end" / "road N" for messages (a null waypoint is the route's start or end).
 static func _road_text(w: RouteWaypoint, null_is: String) -> String:
 	return "road %d" % w.road_id if w != null else null_is

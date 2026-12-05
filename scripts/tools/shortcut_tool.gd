@@ -7,9 +7,10 @@ extends EditorTool
 ##   New   click an intersection          starts a shortcut there (its first point)
 ##         click the ground               adds a point to the path (snapped to the bound)
 ##         click another intersection     finishes it: the last point sits on that intersection
-##         Enter                          finishes it as the END shortcut (destination -1: the route ends there)
 ##         A shortcut also puts waypoints on its two roads and the edge between them (the route stays one connected path).
 ##         Esc cancels the shortcut being drawn, Backspace / Del removes its last point.
+##   End   like New, but a click never finishes the shortcut (an intersection under the cursor is just ground): press
+##         Enter to finish it as the END shortcut (destination -1). Its last spline is the path to the route's end waypoint.
 ## While drawing, the draft lives in this tool, not in the race: nothing is written until the
 ## shortcut is finished, and then it is ONE undo step (ShortcutActions.add).
 ## Moving a node, adding / deleting a node and deleting a shortcut live in the Edit tool (key 2, with a shortcut selected).
@@ -24,6 +25,7 @@ extends EditorTool
 
 const NEW := &"new"
 const START := &"start"
+const END := &"end"
 const PICK_PX := 24.0 ## how close (control pixels) the cursor must be to an intersection to pick it
 const COL_DRAFT := Color(1.0, 0.45, 1.0)
 const COL_MARK := Color(0.9, 0.55, 1.0, 0.55) ## every intersection that can be picked
@@ -53,6 +55,7 @@ func _init() -> void:
 	subtools = [
 		{"id": NEW, "name": "New", "hint": "Click an intersection to start a shortcut, click to add points, click another intersection to finish it. Esc cancels, Backspace removes the last point."},
 		{"id": START, "name": "Start", "hint": "Draw the start shortcut: click along the road from the opponent's grid slot, then click the route's first intersection to finish it. Select an opponent first to use its slot."},
+		{"id": END, "name": "End", "hint": "Draw the end shortcut: click an intersection already on the route to start, click the ground to add points (clicking an intersection does not finish it), press Enter to finish: its last spline is the path to the route's end. Esc cancels, Backspace removes the last point."},
 	]
 	subtool = NEW
 	Editor.race_replaced.connect(_cancel)
@@ -118,7 +121,10 @@ func key_input(_vp_unused: RaceViewport, ev: InputEventKey) -> bool:
 		Editor.notify("Shortcut cancelled.")
 		return true
 	if ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER:
-		_finish_end()
+		if subtool == END:
+			_finish_end()
+		else:
+			Editor.notify("Enter only finishes a shortcut in the End subtool. Click an intersection to finish this one.")
 		return true
 	if ev.keycode == KEY_BACKSPACE or ev.keycode == KEY_DELETE:
 		if _pts.size() <= 1:
@@ -132,6 +138,8 @@ func key_input(_vp_unused: RaceViewport, ev: InputEventKey) -> bool:
 
 func _motion(vp: RaceViewport, mm: InputEventMouseMotion) -> bool:
 	_hover = _nearest(vp, mm.position)
+	if subtool == END and not _pts.is_empty():
+		_hover = {} # End: intersections are ordinary ground once the shortcut has started
 	if not _hover.is_empty():
 		_cursor = _hover["position"]
 	elif not _pts.is_empty():
@@ -147,6 +155,8 @@ func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 
 func _press_new(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 	var hit := _nearest(vp, mb.position)
+	if subtool == END and not _pts.is_empty():
+		hit = {} # End: a click never finishes the shortcut, Enter does
 	if _pts.is_empty() and subtool == START:
 		var grid := _grid_start()
 		if grid.is_empty():
@@ -230,6 +240,11 @@ func _reset() -> void:
 
 func _drawing_changed() -> void:
 	var from_txt := "the grid" if _src_id < 0 else "road %d" % _src_id
+	if subtool == END:
+		Editor.notify("End shortcut from %s, %d point(s): click the ground to add points, press Enter to finish (Esc cancels, Backspace removes the last point)." % [from_txt, _pts.size()])
+		Editor.race.touch()
+		_update_live()
+		return
 	Editor.notify("Shortcut from %s, %d point(s): click the ground to add points, click another intersection to finish (Esc cancels, Backspace removes the last point)." % [from_txt, _pts.size()])
 	Editor.race.touch() # redraw the draft
 	_update_live()
@@ -339,9 +354,10 @@ func draw_overlay(renderer: Node3D) -> void:
 		return
 	var pos := PackedVector3Array()
 	var col := PackedColorArray()
-	for q in _candidate_positions():
-		_add_ring(pos, col, q, 6.0, COL_MARK, 12)
-		_add_line(pos, col, q, q + Vector3.UP * 10.0, COL_MARK)
+	if not (subtool == END and not _pts.is_empty()): # End: nothing to pick once it has started
+		for q in _candidate_positions():
+			_add_ring(pos, col, q, 6.0, COL_MARK, 12)
+			_add_line(pos, col, q, q + Vector3.UP * 10.0, COL_MARK)
 	for i in _pts.size():
 		var p := _pts[i]
 		_add_line(pos, col, p + Vector3(-2, 0.5, 0), p + Vector3(2, 0.5, 0), COL_DRAFT)

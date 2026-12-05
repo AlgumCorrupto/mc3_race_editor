@@ -374,6 +374,9 @@ func _press_subtool(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 		Editor.select([edge], mb.shift_pressed, mb.ctrl_pressed or mb.meta_pressed)
 		if not Editor.is_selected(edge):
 			return true
+		if RouteActions.probability_locked(edge):
+			Editor.notify("A start edge has no probability: every racer takes its own start shortcut.")
+			return true
 		# A shared edge seen from a real opponent: the drag edits that opponent's override.
 		# Nothing is written yet: a plain click only selects the edge. The override a real opponent needs for its own
 		# probability is made when the cursor actually starts dragging (see Drag.PROB in _motion).
@@ -548,6 +551,9 @@ func _press_shortcut(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 			var following := ShortcutActions.following_edges(ps, Editor.active_route_opponent())
 			if following.is_empty():
 				Editor.notify("No AI route edge follows shortcut %d in this route, so it has no probability to edit." % Editor.race.shortcuts.find(ps))
+				return true
+			if RouteActions.probability_locked(following[0]):
+				Editor.notify("Shortcut %d is a start shortcut: it has no probability to edit." % Editor.race.shortcuts.find(ps))
 				return true
 			# Same drag as the route edges' Probability subtool; the override a real opponent needs is made on the first move.
 			var own := RouteView.override_of(Editor.active_route_opponent(), following[0])

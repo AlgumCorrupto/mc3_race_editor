@@ -22,12 +22,19 @@ var _edge_source := Callable() ## optional: returns the edges the fields work on
 func _init(edge_source: Callable = Callable()) -> void:
 	_edge_source = edge_source
 
+## The edges the fields work on. Start edges (see RouteActions.probability_locked) are left out: their probability
+## is not editable, so when only those are selected the whole probability row is hidden.
 func _edges() -> Array[RouteEdge]:
+	var all: Array[RouteEdge] = []
 	if _edge_source.is_valid():
-		var out: Array[RouteEdge] = []
-		out.assign(_edge_source.call())
-		return out
-	return RouteActions.selected_edges()
+		all.assign(_edge_source.call())
+	else:
+		all = RouteActions.selected_edges()
+	var out: Array[RouteEdge] = []
+	for e in all:
+		if not RouteActions.probability_locked(e):
+			out.append(e)
+	return out
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 8)

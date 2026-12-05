@@ -69,8 +69,11 @@ func _refresh() -> void:
 			t += "[color=gray]leaves to[/color]  %d edge(s)\n" % RouteView.outgoing(wo, item).size()
 	elif item is RouteEdge:
 		var eo := Editor.route_owner(item)
-		t += "[color=gray]probability[/color]  %.3f\n[color=gray]shortcut[/color]  %d\n" % [item.probability, item.shortcut]
-		if eo != null:
+		if RouteActions.probability_locked(item):
+			t += "[color=gray]start edge[/color]  no probability (one per racer)\n[color=gray]shortcut[/color]  %d\n" % item.shortcut
+		else:
+			t += "[color=gray]probability[/color]  %.3f\n[color=gray]shortcut[/color]  %d\n" % [item.probability, item.shortcut]
+		if eo != null and not RouteActions.probability_locked(item):
 			var total := 0.0
 			for sib in RouteView.outgoing(eo, item.from):
 				total += sib.probability
