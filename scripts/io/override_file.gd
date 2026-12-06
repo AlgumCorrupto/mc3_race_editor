@@ -53,6 +53,31 @@ static func find_aib(city: String) -> String:
 				return hit
 	return find_file(city + "_city.aib")
 
+## The textured map of a city: <game path>/assets/resources/city/<city>_<time>_<weather>.pck (e.g.
+## sd_dusk_rainy.pck; case-insensitive). The *_fog variants are not used. Falls back to a plain <city>.pck, and to
+## a recursive search under the game path. "" if not found. With no time / weather only <city>.pck is looked for.
+static func find_city_pck(city: String, time_of_day: String = "", weather: String = "") -> String:
+	var names: PackedStringArray = []
+	if time_of_day != "" and weather != "":
+		names.append("%s_%s_%s.pck" % [city, time_of_day, weather])
+	names.append(city + ".pck")
+	if Settings.game_path != "":
+		var dir := Settings.game_path
+		for part in ["assets", "resources", "city"]:
+			dir = _child_ci(dir, part, true)
+			if dir == "":
+				break
+		if dir != "":
+			for n in names:
+				var hit := _child_ci(dir, n, false)
+				if hit != "":
+					return hit
+	for n in names:
+		var found := find_file(n)
+		if found != "":
+			return found
+	return ""
+
 ## Find any file by name (e.g. "sd_bnd.pck") anywhere under the game path
 ## (recursive, depth 4, case-insensitive).
 static func find_file(file: String) -> String:

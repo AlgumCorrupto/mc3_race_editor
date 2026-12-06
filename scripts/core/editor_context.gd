@@ -12,6 +12,7 @@ signal tool_changed(tool: EditorTool)
 signal dirty_changed
 signal intersections_changed
 signal bounds_changed
+signal map_changed ## the textured city map (city_map) was (re)loaded or cleared
 signal aib_changed
 signal city_changed ## the city data (roads, collision, ...) was reloaded
 signal route_opponent_changed ## the opponent whose AI route the route tools edit changed
@@ -36,6 +37,16 @@ var bounds: Dictionary = {}
 var bounds_path: String = ""
 var bounds_city: String = ""
 var _last_game_path: String = ""
+
+## The textured, vertex-coloured map of the current city (<city>.pck), or null while it loads / if it is not found.
+var city_map: CityMap
+var map_city: String = "" ## city of the loaded map (the preview always uses its midnight_clear variant)
+var map_loading: bool = false
+var _map_game_path: String = ""
+var _map_failed: bool = false
+var _map_thread: Thread
+var _map_job: int = 0
+var _map_queued: Array = [] ## [job, city, path, cached] waiting for the running thread to finish
 var _prop_preloader: PropPreloader
 var city_loaded: String = ""
 
@@ -56,7 +67,9 @@ func _ready() -> void:
 			if Settings.game_path != _last_game_path:
 				_prop_preloader.start() # a new game path: load its props
 			_last_game_path = Settings.game_path
-			reload_city_data(true))
+			reload_city_data(true)
+		else:
+			reload_map()) # no-op unless the city preview was just switched on and its map is not loaded yet
 	new_race()
 	set_tool(tools[0].id)
 
@@ -247,6 +260,110 @@ func reload_city_data(force: bool = false) -> void:
 	bounds_changed.emit()
 	aib_changed.emit()
 	city_changed.emit()
+	reload_map()
+
+# ------------------------------------------------------------------- city map
+
+## The city preview always shows this variant, whatever time of day / weather the race has.
+const PREVIEW_TIME := "midnight"
+const PREVIEW_WEATHER := "clear"
+
+## Load the textured map of the race's city (once per city / game path; runs on a worker thread, the first time it
+## has to parse the .pck, later it comes from MapCache). `force` loads again even if this city is already loaded.
+func reload_map(force: bool = false) -> void:
+	if not force and not Settings.preview_city:
+		return # the bound is previewed instead: the (big) map is loaded when the city preview is switched on
+	var key := race.info.city
+	if not force and map_city == key and _map_game_path == Settings.game_path and (city_map != null or map_loading or _map_failed):
+		return
+	map_city = key
+	_map_game_path = Settings.game_path
+	_map_failed = false
+	if city_map != null:
+		_set_map(null) # do not keep showing the previous time / weather while the new one loads
+	var path := OverrideFile.find_city_pck(key, PREVIEW_TIME, PREVIEW_WEATHER)
+	if path == "":
+		_map_job += 1 # a load still running for the previous variant must not show up afterwards
+		_set_map(null)
+		_map_failed = true
+		status.emit("No %s_%s_%s.pck (assets/resources/city) found: the city is not drawn" % [key, PREVIEW_TIME, PREVIEW_WEATHER])
+		return
+	status.emit("Loading the city map %s..." % path.get_file())
+	_queue_map_job(path.get_file().get_basename(), path, true)
+
+## View > Load City Map File...: draw a chosen <city>.pck (bypasses the cache).
+func load_map(path: String) -> void:
+	map_city = race.info.city
+	_map_game_path = Settings.game_path
+	_map_failed = false
+	_queue_map_job(path.get_file().get_basename(), path, false)
+
+func _queue_map_job(city: String, path: String, cached: bool) -> void:
+	_map_job += 1
+	map_loading = true
+	if _map_thread != null:
+		_map_queued = [_map_job, city, path, cached] # only the newest request matters
+		CityFile.cancel = true # stop the running (now outdated) parse instead of waiting for it to finish
+		return
+	_start_map_thread(_map_job, city, path, cached)
+
+func _start_map_thread(job: int, city: String, path: String, cached: bool) -> void:
+	CityFile.cancel = false
+	_map_thread = Thread.new()
+	_map_thread.start(_map_worker.bind(job, city, path, cached))
+
+## Worker thread: nothing here touches the scene tree; results come back through call_deferred.
+func _map_worker(job: int, city: String, path: String, cached: bool) -> void:
+	var stamp := MapCache.make_stamp(path)
+	var map: CityMap = MapCache.try_load(city, stamp) if cached else null
+	var how := "cache (%s)" % MapCache.last_timing if map != null else "cache"
+	var err := ""
+	if map == null:
+		call_deferred("emit_signal", "status", "Reading the '%s' map (first time only, this can take a while)..." % city)
+		map = CityFile.load_file(path)
+		if map == null:
+			how = ""
+			err = CityFile.last_error
+		elif cached:
+			how = "parsed, cache saved" if MapCache.save(city, stamp, map) else "parsed, cache NOT saved"
+			# What happened to the textures (only known when parsing, not when loading from the cache).
+			var ppf := PpfTextures.find_pair(path)
+			var own := ppf != "" and ppf.get_file().get_basename().to_lower() == path.get_file().get_basename().to_lower()
+			var ppf_note := "no .ppf found" if ppf == "" else ("%s (own)" % ppf.get_file() if own else "%s (borrowed from another variant)" % ppf.get_file())
+			call_deferred("emit_signal", "status", "Textures of %s: %s | %s" % [city, ppf_note, map.diagnostics])
+		else:
+			how = "parsed"
+	_map_finished.call_deferred(job, city, map, how, err)
+
+func _map_finished(job: int, city: String, map: CityMap, how: String, err: String) -> void:
+	_map_thread.wait_to_finish()
+	_map_thread = null
+	var stale := job != _map_job
+	if not _map_queued.is_empty():
+		var q := _map_queued
+		_map_queued = []
+		_start_map_thread(q[0], q[1], q[2], q[3])
+	else:
+		map_loading = false
+	if stale:
+		return
+	if map == null:
+		_map_failed = true
+		status.emit("City map of '%s' not loaded: %s" % [city, err])
+		_set_map(null)
+		return
+	var t := Time.get_ticks_msec()
+	_set_map(map)
+	status.emit("Loaded the '%s' map: %s (%s; shown in %d ms on the main thread)" % [city, map.summary(), how, Time.get_ticks_msec() - t])
+
+func _set_map(map: CityMap) -> void:
+	city_map = map
+	map_changed.emit()
+
+func _exit_tree() -> void:
+	if _map_thread != null:
+		CityFile.cancel = true
+		_map_thread.wait_to_finish()
 
 ## An override ellipse is linked to its road only when it lies within the road's own extent (at least this many
 ## units). Tokyo's override: 21 ellipses sit within 30 units of the road with their number, every other one 32+ units
@@ -325,7 +442,9 @@ func _contains_identity(array: Array, item: Object) -> bool:
 func _on_race_changed() -> void:
 	# The race's city property changed (edit, undo or redo): load that city's data.
 	if race.info.city != city_loaded:
-		reload_city_data()
+		reload_city_data() # also reloads the map
+	else:
+		reload_map() # no-op once the city's map is loaded
 	# Drop selected items that no longer exist (e.g. after undoing an add).
 	var kept: Array = []
 	for item in selection:

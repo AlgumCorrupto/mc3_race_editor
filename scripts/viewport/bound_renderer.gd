@@ -1,7 +1,7 @@
 class_name BoundRenderer
 extends Node3D
 ## Shows the meshes of the loaded <city>_bnd.pck: world collision (octree) and
-## road network (quadtree). Visibility/opacity come from Settings.
+## road network (quadtree). Both are visible when the viewport previews the bound (Settings.preview_city off).
 
 var _instances: Dictionary = {} ## kind -> MeshInstance3D
 var _snap_bodies: Array[StaticBody3D] = [] ## trimesh colliders used to snap tools to the surface
@@ -9,6 +9,7 @@ var _snap_bodies: Array[StaticBody3D] = [] ## trimesh colliders used to snap too
 func _ready() -> void:
 	Editor.bounds_changed.connect(_rebuild)
 	Settings.changed.connect(_apply_settings)
+	Editor.map_changed.connect(_update_visibility) # the bound stands in while the city map loads
 	_rebuild()
 
 func _rebuild() -> void:
@@ -43,7 +44,6 @@ func _apply_settings() -> void:
 	for kind in _instances:
 		var mi: MeshInstance3D = _instances[kind]
 		var is_collision: bool = kind == BoundMesh.KIND_COLLISION
-		mi.visible = Settings.show_bound_collision if is_collision else Settings.show_bound_roads
 		var m := ShaderMaterial.new()
 		m.shader = _shader()
 		m.set_shader_parameter("light_dir", _sun_dir())
@@ -55,6 +55,14 @@ func _apply_settings() -> void:
 			m.render_priority = 1
 			m.set_shader_parameter("tint", Color(0.8, 1.0, 1.0, a))
 		mi.material_override = m
+	_update_visibility()
+
+## The bound (collision + road mesh) is shown when it is the preview, and also as a stand-in while the city preview
+## has no map yet (still loading, or not found).
+func _update_visibility() -> void:
+	var show_bound := not Settings.preview_city or Editor.city_map == null
+	for mi in _instances.values():
+		(mi as MeshInstance3D).visible = show_bound
 
 ## resources/shaders/bound.gdshader: flat sun lighting with a blue tone in the shade.
 ## Tweak `shadow_color` (multiplier on shaded faces) in the shader to change the tone.

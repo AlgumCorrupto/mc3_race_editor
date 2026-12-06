@@ -158,6 +158,27 @@ so the override is likely partial. `AmbientRoads`/`ClosedRoads` ids are a differ
 The file is read from `<game path>/assets/tune/race/<city>.override` (city from the `.rinf`; folder names matched case-insensitively). Set only the game root in Options.
 It is shown as a read-only, selectable layer (View > Show Intersections) and listed in the Outliner.
 
+## City map (`<city>.pck`): textures and vertex colours
+The viewport draws the real city instead of the bound meshes. `CityFile` (`scripts/io/city_file.gd`) is a GDScript port of
+the city reader of `mc3_city_importer.py` (the Blender add-on): it walks MapRoot -> hoods -> components -> LOD slots ->
+meshes, decodes the PS2 VIF packets (dequantised positions, 12-bit UVs, strip-restart flags), resolves each material's
+texture through the shader table, and reads the per-vertex palette index that holds the baked lighting. Every placement is
+baked into world space and grouped by material into one `ArrayMesh` (`CityMap`), drawn unlit by
+`resources/shaders/city_map.gdshader` (`MapRenderer`). Same Y-up space as the race data, no conversion.
+* Found as `<game>/assets/resources/city/<city>.pck` (else searched under the game path); View > Load City Map File... picks one.
+* View > **Show City Map** toggles it (on by default). The bound collision/road meshes stay available as debug overlays and
+  tools still snap to the bound surface.
+* Loading runs on a worker thread. The first time a city is parsed (slow in GDScript) the result is cached as
+  `<city>_map.scn` in the cache folder; later starts load that. Options > Clear cache removes it too.
+* Like the importer's defaults: coarser LOD meshes and meshes no component reaches are not drawn. Window shaders glow, tinted
+  shaders use their RGBA, road shaders draw lane markings over dark asphalt, water is flat blue, ground thumbnails are darkened.
+* **Limitation:** textures are the 16x16 thumbnails stored in the `.pck`. The full-size pictures live in `TEXTURE.DAT` and the
+  importer finds them by comparing looks (numpy); that is too slow in GDScript, so it is not done here. Soft alpha is cut at 50%
+  (the importer dithers it in Blender).
+* **Alpha and render passes:** a model type has 5 render passes (0 opaque, 1 road, 2/3 extra layers, 4 alpha). The alpha byte of a texture is only treated as transparency (cut-out) in passes 2-4 and for window decals. In the opaque pass 0 it is a window-pane / gloss mask on wall textures, and cutting on it made whole building walls invisible (only the window quads were left). Textures whose proxy-thumbnail id is 0 but that exist in the .ppf get a synthetic id so they are no longer drawn flat grey. `tests/render_view.gd` renders a view of a city for checking this (`xvfb-run godot --rendering-driver vulkan --path . -s tests/render_view.gd -- <city.pck> <mesh name part> <out.png>`).
+* Tests: `godot --headless --path . -s tests/city_test.gd` (synthetic fixture from `tests/make_city_fixture.py`, checked against
+  the importer's parser); add `-- /path/to/<city>.pck` to time a real city.
+
 ## Bound meshes (`<city>_bnd.pck`) and AI routes
 `BoundFile` is a GDScript port of the loader documented in `mc3_bound.py` (mc3-znx-tools): the pck holds an
 **octree = world collision** (type 9) and a **quadtree = road network** (type 10). Both are turned into flat-shaded
@@ -376,3 +397,8 @@ The Ambient Controller draws each vehicle from `<game path>/assets/vehicle/<va_n
 
 ### Selecting overlapping objects
 `'` selects the closest object that is not selected (measured shape to shape, so side-by-side shortcuts count as touching); press again for the next closest, Shift+`'` goes back. Shortcuts are drawn in a purple of their own.
+
+
+## City textures (.ppf)
+
+If `<city>.ppf` sits next to `<city>.pck` the map uses the real PS2 textures from it (descriptors in the .pck, pixels in the .ppf; see `scripts/io/ppf_textures.gd`). Without a .ppf it falls back to the 16x16 thumbnails stored in the .pck. The loaded map's status line says which one was used.

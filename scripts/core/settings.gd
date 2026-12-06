@@ -10,8 +10,9 @@ const MAX_RECENT := 10
 var game_path: String = ""
 var last_city: String = "tokyo" ## city of the last race opened / created: new races start in it
 var show_intersections: bool = true
-var show_bound_collision: bool = false ## the bound meshes are only a debug overlay now (collision snap stays on)
-var show_bound_roads: bool = false
+## What the viewport previews: true = the textured city (<city>_<time>_<weather>.pck), false = the bound
+## (<city>_bnd.pck: collision + road mesh). Collision snapping of the tools works in both.
+var preview_city: bool = true
 var show_routes: bool = true
 var show_road_graph: bool = true
 var show_lanes: bool = false
@@ -44,11 +45,7 @@ func load_settings() -> void:
 	game_path = cfg.get_value("general", "game_path", game_path)
 	last_city = cfg.get_value("general", "last_city", last_city)
 	show_intersections = cfg.get_value("viewport", "show_intersections", show_intersections)
-	# Older configs had both bound overlays on; they are switched off once (they can still
-	# be turned on again in the View menu).
-	if cfg.get_value("viewport", "bound_overlay_migrated", false):
-		show_bound_collision = cfg.get_value("viewport", "show_bound_collision", show_bound_collision)
-		show_bound_roads = cfg.get_value("viewport", "show_bound_roads", show_bound_roads)
+	preview_city = cfg.get_value("viewport", "preview_city", preview_city)
 	show_routes = cfg.get_value("viewport", "show_routes", show_routes)
 	show_road_graph = cfg.get_value("viewport", "show_road_graph", show_road_graph)
 	show_lanes = cfg.get_value("viewport", "show_lanes", show_lanes)
@@ -97,8 +94,7 @@ func save_settings() -> void:
 	cfg.set_value("general", "game_path", game_path)
 	cfg.set_value("general", "last_city", last_city)
 	cfg.set_value("viewport", "show_intersections", show_intersections)
-	cfg.set_value("viewport", "show_bound_collision", show_bound_collision)
-	cfg.set_value("viewport", "show_bound_roads", show_bound_roads)
+	cfg.set_value("viewport", "preview_city", preview_city)
 	cfg.set_value("viewport", "bound_overlay_migrated", true)
 	cfg.set_value("viewport", "show_routes", show_routes)
 	cfg.set_value("viewport", "show_road_graph", show_road_graph)

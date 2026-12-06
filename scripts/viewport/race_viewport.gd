@@ -113,6 +113,7 @@ func _ready() -> void:
 	viewport.add_child(camera)
 	camera.current = true
 
+	viewport.add_child(MapRenderer.new())
 	viewport.add_child(BoundRenderer.new())
 	viewport.add_child(AibRenderer.new())
 
@@ -179,7 +180,9 @@ func frame_all() -> void:
 	for cp in Editor.race.checkpoints:
 		pts.append(cp.position)
 	pts.append(Editor.race.player_position)
-	if Editor.race.checkpoints.is_empty() and Editor.bounds.has(BoundMesh.KIND_COLLISION):
+	if Editor.race.checkpoints.is_empty() and Editor.city_map != null:
+		pts = [Editor.city_map.aabb.position, Editor.city_map.aabb.end]
+	elif Editor.race.checkpoints.is_empty() and Editor.bounds.has(BoundMesh.KIND_COLLISION):
 		var bb: AABB = (Editor.bounds[BoundMesh.KIND_COLLISION] as BoundMesh).aabb
 		pts = [bb.position, bb.end]
 	camera.frame(pts)

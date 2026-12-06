@@ -4,7 +4,7 @@ extends Control
 
 enum FileId { NEW, OPEN, SAVE, SAVE_AS, BROWSE_LOC, QUIT }
 enum EditId { UNDO, REDO, FIX_ROAD_IDS }
-enum ViewId { FRAME_ALL, FRAME_SEL, GRID, INTERSECTIONS, COLLISION, ROADS, ROUTES, LOAD_BOUND, ROAD_GRAPH, LANES, APPLY_OVERRIDES, GIZMO_DEPTH, TOP_DOWN, TRIGGER_GRAPH }
+enum ViewId { FRAME_ALL, FRAME_SEL, GRID, INTERSECTIONS, ROUTES, LOAD_BOUND, ROAD_GRAPH, LANES, APPLY_OVERRIDES, GIZMO_DEPTH, TOP_DOWN, TRIGGER_GRAPH, PREVIEW_CITY, LOAD_MAP }
 enum OptId { SETTINGS }
 enum HelpId { WELCOME, KEYBINDS, ABOUT }
 
@@ -30,6 +30,7 @@ var _options: OptionsDialog
 var _open_dialog: FileDialog
 var _save_dialog: FileDialog
 var _bound_dialog: FileDialog
+var _map_dialog: FileDialog
 var _new_dialog: NewRaceDialog
 var _loc_dialog: LocBrowseDialog
 var _discard_dialog: ConfirmationDialog
@@ -127,11 +128,11 @@ func _build_layout() -> void:
 	_view_menu.add_check_item("Gizmos Respect Depth", ViewId.GIZMO_DEPTH)
 	_view_menu.set_item_checked(_view_menu.get_item_index(ViewId.INTERSECTIONS), Settings.show_intersections)
 	_view_menu.add_separator()
-	_view_menu.add_check_item("Show Collision Mesh", ViewId.COLLISION)
-	_view_menu.add_check_item("Show Road Mesh", ViewId.ROADS)
+	_view_menu.add_check_item("Preview City (off: Bound Mesh)", ViewId.PREVIEW_CITY)
 	_view_menu.add_check_item("Show All AI Routes", ViewId.ROUTES)
 	_view_menu.add_separator()
 	_view_menu.add_item("Load Bound File...", ViewId.LOAD_BOUND)
+	_view_menu.add_item("Load City Map File...", ViewId.LOAD_MAP)
 	_sync_view_checks()
 	Settings.changed.connect(_sync_view_checks) # e.g. the T key toggles the camera mode
 	_view_menu.id_pressed.connect(_on_view_menu)
@@ -262,6 +263,9 @@ func _build_dialogs() -> void:
 	_bound_dialog = _make_file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Load Bound File")
 	_bound_dialog.filters = PackedStringArray(["*.pck ; Bound files (*_bnd.pck)"])
 	_bound_dialog.file_selected.connect(func(p: String) -> void: Editor.load_bound(p))
+	_map_dialog = _make_file_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Load City Map File")
+	_map_dialog.filters = PackedStringArray(["*.pck ; City map files (<city>.pck)"])
+	_map_dialog.file_selected.connect(func(p: String) -> void: Editor.load_map(p))
 
 	_discard_dialog = ConfirmationDialog.new()
 	_discard_dialog.title = "Unsaved changes"
@@ -333,14 +337,14 @@ func _on_view_menu(id: int) -> void:
 		ViewId.FRAME_ALL: _viewport.frame_all()
 		ViewId.FRAME_SEL: _viewport.frame_selection()
 		ViewId.INTERSECTIONS: _toggle_view_setting("show_intersections")
-		ViewId.COLLISION: _toggle_view_setting("show_bound_collision")
-		ViewId.ROADS: _toggle_view_setting("show_bound_roads")
+		ViewId.PREVIEW_CITY: _toggle_view_setting("preview_city")
 		ViewId.ROUTES: _toggle_view_setting("show_routes")
 		ViewId.ROAD_GRAPH: _toggle_view_setting("show_road_graph")
 		ViewId.LANES: _toggle_view_setting("show_lanes")
 		ViewId.APPLY_OVERRIDES: _toggle_view_setting("apply_overrides")
 		ViewId.GIZMO_DEPTH: _toggle_view_setting("gizmo_depth_test")
 		ViewId.LOAD_BOUND: _bound_dialog.popup_centered_ratio(0.6)
+		ViewId.LOAD_MAP: _map_dialog.popup_centered_ratio(0.6)
 		ViewId.GRID: _toggle_view_setting("grid_visible")
 		ViewId.TOP_DOWN: _toggle_view_setting("top_down_camera")
 		ViewId.TRIGGER_GRAPH:
@@ -350,7 +354,7 @@ func _on_view_menu(id: int) -> void:
 func _sync_view_checks() -> void:
 	var map := {
 		ViewId.GRID: Settings.grid_visible, ViewId.INTERSECTIONS: Settings.show_intersections,
-		ViewId.COLLISION: Settings.show_bound_collision, ViewId.ROADS: Settings.show_bound_roads,
+		ViewId.PREVIEW_CITY: Settings.preview_city,
 		ViewId.ROUTES: Settings.show_routes, ViewId.ROAD_GRAPH: Settings.show_road_graph,
 		ViewId.LANES: Settings.show_lanes, ViewId.APPLY_OVERRIDES: Settings.apply_overrides,
 		ViewId.GIZMO_DEPTH: Settings.gizmo_depth_test, ViewId.TOP_DOWN: Settings.top_down_camera,
