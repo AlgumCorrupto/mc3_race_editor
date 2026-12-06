@@ -6,6 +6,7 @@ extends VBoxContainer
 
 var _mode_opt: OptionButton
 var _desc: Label
+var _warn: Label ## what does not fit the mode (RaceMode.issues)
 var _props_box: VBoxContainer
 var _building := false
 var _built_mode := ""
@@ -29,6 +30,10 @@ func _ready() -> void:
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.modulate = Color(1, 1, 1, 0.6)
 	add_child(_desc)
+	_warn = Label.new()
+	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_warn.modulate = MonokaiTheme.YELLOW
+	add_child(_warn)
 	add_child(HSeparator.new())
 	_props_box = VBoxContainer.new()
 	add_child(_props_box)
@@ -64,6 +69,10 @@ func _on_mode_selected(idx: int) -> void:
 			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"laps", 1))
 		elif m.closed_loop and Editor.race.laps < 2 and m.id == "circuit":
 			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"laps", 2))
+		# A mode without a player start (follow) writes the stock placeholder, not wherever the start was.
+		if not m.has_player_start:
+			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"player_position", RaceData.FOLLOW_PLAYER_POSITION))
+			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"player_direction", RaceData.FOLLOW_PLAYER_DIRECTION))
 		Editor.history.end_group()
 
 func _refresh() -> void:
@@ -86,6 +95,8 @@ func _refresh() -> void:
 		if all[i].id == mode.id:
 			_mode_opt.select(i)
 	_desc.text = mode.description
+	_warn.text = "\n".join(mode.issues(Editor.race))
+	_warn.visible = _warn.text != ""
 	if _built_mode != mode.id:
 		_built_mode = mode.id
 		_spins.clear()
@@ -103,9 +114,10 @@ func _refresh() -> void:
 			sb.step = p["step"]
 			var prop_name: StringName = p["name"]
 			var label_text: String = p["label"]
+			var is_float: bool = str(p.get("type", "int")) == "float"
 			sb.value_changed.connect(func(v: float) -> void:
 				if not _building:
-					Editor.history.execute(SetPropertyCommand.new(Editor.race, prop_name, int(v), "Set " + label_text)))
+					Editor.history.execute(SetPropertyCommand.new(Editor.race, prop_name, v if is_float else int(v), "Set " + label_text)))
 			row.add_child(sb)
 			_props_box.add_child(row)
 			_spins[prop_name] = sb

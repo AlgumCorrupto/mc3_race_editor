@@ -40,6 +40,12 @@ func _on_selection_changed() -> void:
 	if not sel.is_empty():
 		insert_at = Editor.race.checkpoints.find(sel[0]) + 1
 
+func is_available() -> bool:
+	return Editor.race == null or Editor.race.mode().has_checkpoints
+
+func unavailable_reason() -> String:
+	return "%s races have no checkpoints." % Editor.race.mode().display_name
+
 func activate() -> void:
 	Editor.notify(hint)
 

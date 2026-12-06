@@ -560,6 +560,9 @@ func set_tool(tool_id: StringName) -> void:
 		if t.id == tool_id:
 			if current_tool == t:
 				return
+			if not t.is_available():
+				notify(t.unavailable_reason())
+				return
 			if current_tool != null:
 				current_tool.deactivate()
 			current_tool = t

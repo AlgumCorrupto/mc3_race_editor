@@ -273,6 +273,7 @@ func _guess_mode() -> String:
 	match _race.mode_id:
 		"circuit", "track": return "circuit"
 		"unordered": return "unordered"
+		"follow": return "follow"
 		_: return "ordered"
 
 static func _slug(s: String) -> String:

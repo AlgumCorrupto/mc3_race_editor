@@ -47,6 +47,8 @@ func _ready() -> void:
 	_build_dialogs()
 	Editor.dirty_changed.connect(_on_state_changed)
 	Editor.race_replaced.connect(_on_state_changed)
+	Editor.race_replaced.connect(_refresh_tool_buttons)
+	Editor.history.changed.connect(_refresh_tool_buttons) # a mode change can make a tool useless
 	Editor.selection_changed.connect(_on_state_changed)
 	Editor.status.connect(_set_status)
 	Editor.tool_changed.connect(_on_tool_changed)
@@ -395,6 +397,20 @@ func _on_tool_changed(t: EditorTool) -> void:
 	if _tool_buttons.has(t.id):
 		(_tool_buttons[t.id] as Button).set_pressed_no_signal(true)
 	_rebuild_tool_rows(t)
+
+## Greys out the tools the race's mode has no use for (the Checkpoint tool in a follow race); if the active one
+## just became unavailable, falls back to the Select tool.
+func _refresh_tool_buttons() -> void:
+	for t in Editor.tools:
+		if not _tool_buttons.has(t.id):
+			continue
+		var b: Button = _tool_buttons[t.id]
+		var ok := t.is_available()
+		b.disabled = not ok
+		b.tooltip_text = "%s  [%s]" % [t.hint, OS.get_keycode_string(t.shortcut_key)] if ok \
+			else t.unavailable_reason()
+	if Editor.current_tool != null and not Editor.current_tool.is_available():
+		Editor.set_tool(&"select")
 
 func _on_subtool_changed(t: EditorTool) -> void:
 	if t == Editor.current_tool:

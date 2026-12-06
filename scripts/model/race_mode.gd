@@ -16,6 +16,11 @@ var closed_loop: bool ## last checkpoint links back to first
 ## The last checkpoint is the race's finish (drawn red, labelled F). Loop modes have
 ## no finish checkpoint: their last one is styled like any middle checkpoint.
 var finish_marker: bool
+## Follow races (RaceType follow) have no checkpoints: the course is the route of one leader car the player
+## has to stay behind. These flags describe what such a mode lacks / limits (all true / false for the others).
+var has_checkpoints: bool = true ## false: no checkpoints are drawn, placed or written (`numCheckpoints 0`)
+var has_player_start: bool = true ## false: PlayerPosDir is a placeholder (0,0,0), the player start is not drawn or placeable
+var single_opponent: bool = false ## true: the race has exactly one opponent, the leader
 var properties: Array[Dictionary] = []
 
 enum CheckpointRole { START, MIDDLE, FINISH }
@@ -55,6 +60,7 @@ static func all() -> Array[RaceMode]:
 				[{"name": "laps", "label": "Lap count", "type": "int", "min": 1, "max": 99, "step": 1}]),
 			_make("unordered", "Unordered", "Checkpoints can be taken in any order.",
 				"cp_unordered", false, false, true, []),
+			_make_follow(),
 		]
 	return _cache
 
@@ -72,6 +78,32 @@ static func _make(p_id: String, p_name: String, p_desc: String, p_type: String,
 		m.properties.append(p)
 	return m
 
+## Follow the leader: no checkpoints and no player start; one opponent (the leader) whose AI route is the course.
+## FollowMaxDistance / FollowCountdown sit in every race's header (200 / 5 by default) but only matter here, so
+## only this mode shows them (RaceData.follow_max_distance / follow_countdown).
+static func _make_follow() -> RaceMode:
+	var m := _make("follow", "Follow", "Follow the leader car along its route. No checkpoints, no player start.",
+		"follow", false, false, false, [
+			{"name": "follow_max_distance", "label": "Follow max distance", "type": "float", "min": 1.0, "max": 5000.0, "step": 1.0},
+			{"name": "follow_countdown", "label": "Follow countdown (s)", "type": "float", "min": 0.0, "max": 600.0, "step": 0.5},
+		])
+	m.has_checkpoints = false
+	m.has_player_start = false
+	m.single_opponent = true
+	return m
+
+## Things in `race` (a RaceData) that do not fit this mode, for the Race panel to show. Nothing is changed or lost:
+## they are only reported (checkpoints of a mode without any are kept in the project but not exported).
+func issues(race: Object) -> PackedStringArray:
+	var out := PackedStringArray()
+	var cps: int = race.checkpoints.size()
+	if not has_checkpoints and cps > 0:
+		out.append("%d checkpoint(s) are kept in the project but not written to the .rac: %s races have none." % [cps, display_name])
+	var opps: int = race.opponents.size()
+	if single_opponent and opps != 1:
+		out.append("A %s race has exactly one leader car; this one has %d." % [display_name.to_lower(), opps])
+	return out
+
 static func by_id(p_id: String) -> RaceMode:
 	for m in all():
 		if m.id == p_id:
@@ -83,4 +115,5 @@ static func detect(file_race_type: String, laps: int) -> RaceMode:
 	match file_race_type:
 		"cp_unordered": return by_id("unordered")
 		"ordered_track": return by_id("track")
+		"follow": return by_id("follow")
 		_: return by_id("circuit" if laps > 1 else "sprint")

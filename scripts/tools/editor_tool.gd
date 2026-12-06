@@ -37,6 +37,15 @@ func current_hint() -> String:
 func activate() -> void: pass
 func deactivate() -> void: pass
 
+## False when the open race has no use for this tool (e.g. the Checkpoint tool in a follow race, which has no
+## checkpoints). The toolbar greys it out and Editor.set_tool refuses it.
+func is_available() -> bool:
+	return true
+
+## Why the tool is unavailable, shown in the status bar and its tooltip.
+func unavailable_reason() -> String:
+	return ""
+
 ## Fill `container` (an HBoxContainer) with this tool's controls.
 func build_options(_container: Control) -> void: pass
 

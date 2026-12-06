@@ -33,8 +33,11 @@ func _rebuild() -> void:
 	clear()
 	var root := create_item()
 	var r := Editor.race
-	_group(root, "Player start", [r])
-	_group(root, "Checkpoints", r.checkpoints)
+	var mode := r.mode()
+	if mode.has_player_start:
+		_group(root, "Player start", [r])
+	if mode.has_checkpoints:
+		_group(root, "Checkpoints", r.checkpoints)
 	_group(root, "Opponents", r.opponents)
 	_group(root, "Trigger lines", r.triggers)
 	_group(root, "Timer triggers", r.timer_triggers)

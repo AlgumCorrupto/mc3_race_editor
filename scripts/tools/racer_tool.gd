@@ -7,6 +7,8 @@ extends EditorTool
 ##   Player    click to put the player's start there; hold and drag to rotate it.
 ## Moving / rotating placed racers is done with the Edit tool (Move / Rotate subtools).
 ## Every gesture is ONE undo step. Delete / Backspace removes the selected opponents.
+## Follow races: the one opponent is the leader the player follows (a second one is refused), and the Player
+## subtool is hidden because a follow race has no player start (RaceMode.has_player_start).
 
 const OPPONENT := &"opponent"
 const PLAYER := &"player"
@@ -15,6 +17,8 @@ const AIM_DEADZONE := 4.0 ## pixels before a press counts as a drag
 ## Car type given to new opponents (starts as the default car; blank = same as the last opponent in the race).
 var car_type: String = OpponentData.DEFAULT_CAR_TYPE
 
+var _sub_opponent: Dictionary
+var _sub_player: Dictionary
 var _vp: RaceViewport
 var _target: Object ## OpponentData being placed/moved, or RaceData (= player start)
 var _is_new := false
@@ -28,11 +32,13 @@ func _init() -> void:
 	display_name = "Racer"
 	hint = "Place the player start and the opponents."
 	shortcut_key = KEY_7
-	subtools = [
-		{"id": OPPONENT, "name": "Opponent", "hint": "Click to place an opponent; hold and drag to rotate it. Move / rotate placed ones with the Edit tool."},
-		{"id": PLAYER, "name": "Player", "hint": "Click to set the player's start; hold and drag to rotate it. Move / rotate it with the Edit tool."},
-	]
+	_sub_opponent = {"id": OPPONENT, "name": "Opponent", "hint": "Click to place an opponent; hold and drag to rotate it. Move / rotate placed ones with the Edit tool."}
+	_sub_player = {"id": PLAYER, "name": "Player", "hint": "Click to set the player's start; hold and drag to rotate it. Move / rotate it with the Edit tool."}
+	subtools = [_sub_opponent, _sub_player]
 	subtool = OPPONENT
+	# A mode change (Race panel, undo / redo) or a different race can hide the Player subtool.
+	Editor.history.changed.connect(_sync_subtools)
+	Editor.race_replaced.connect(_sync_subtools)
 
 func activate() -> void:
 	Editor.notify(current_hint())
@@ -45,8 +51,32 @@ func deactivate() -> void:
 func build_options(c: Control) -> void:
 	c.add_child(RacerToolOptions.new(self))
 
+## Shows the Player subtool only in modes that have a player start.
+func _sync_subtools() -> void:
+	if Editor.race == null:
+		return
+	var want: Array[Dictionary] = [_sub_opponent]
+	if Editor.race.mode().has_player_start:
+		want.append(_sub_player)
+	if want.size() == subtools.size():
+		return
+	subtools = want
+	if subtool == PLAYER and want.size() == 1:
+		subtool = OPPONENT
+	subtool_changed.emit()
+
+## True when a second opponent would break the mode (follow: one leader).
+func _leader_taken() -> bool:
+	var race := Editor.race
+	return race.mode().single_opponent and not race.opponents.is_empty()
+
+const LEADER_TAKEN_MSG := "A follow race has one leader car: move it with the Edit tool, or delete it first."
+
 ## Car type for the next opponent.
 func new_car_type() -> String:
+	# Follow races: the stock leader is always FOLLOW_CAR_TYPE, so an untouched Car type field gives that one.
+	if Editor.race.mode().single_opponent and car_type.strip_edges() in ["", OpponentData.DEFAULT_CAR_TYPE]:
+		return OpponentData.FOLLOW_CAR_TYPE
 	if car_type.strip_edges() != "":
 		return car_type.strip_edges()
 	var ops := Editor.race.opponents
@@ -82,6 +112,11 @@ func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 	var hit := vp.pick(mb.position)
 	if hit is OpponentData or hit == race:
 		return false # an existing racer: normal click-to-select (move / rotate it with the Edit tool)
+	if subtool == PLAYER and not race.mode().has_player_start:
+		return true # a follow race has no player start
+	if subtool == OPPONENT and _leader_taken():
+		Editor.notify(LEADER_TAKEN_MSG)
+		return true
 	var g := vp.pick_placement(mb.position, _reference_y())
 	vp.clear_preview()
 	if g.is_empty():
@@ -217,6 +252,9 @@ func _reference_y() -> float:
 	return race.player_position.y
 
 func _update_preview(vp: RaceViewport, pos: Vector2) -> void:
+	if subtool == OPPONENT and _leader_taken():
+		vp.clear_preview() # nothing can be placed
+		return
 	var g := vp.pick_placement(pos, _reference_y())
 	if g.is_empty():
 		vp.clear_preview()

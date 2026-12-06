@@ -26,6 +26,21 @@ First thing to do: run the round-trip test against your sample races:
 ## Tools
 `Select` (1), `Edit` (2, contextual: subtools + properties follow the selection - checkpoint / racer / AI route / trigger line), `Checkpoint` (3), `Shortcut` (4: draw shortcuts, which also build the AI route; see **Shortcuts** below; the former AI Path tool (6) was removed, key 6 is unused), `Scripted Events` (5: **Trigger line** subtool - click twice to draw a line, change it with the Edit tool; **Controlled ambient** subtool - click to put a traffic vehicle (hold + drag to turn it), click again for each node of its path; see **Controlled ambients** below), `Racer` (7: place opponents / player start; drag to rotate; new opponents are `vp_350z_04` unless you change the tool's Car type, and always carry the standard settings and an explicit Personality (`UseNitro` / `UseBurnoutStart`, -1 = default). There is no "not set" personality: a missing entry caused export bugs, so opening a race fills in any missing one), `Prop` (8: place race props, see **Props**).
 
+## Follow races (mode "Follow", `RaceType follow`)
+A follow race has no checkpoints: the course is the AI route of one **leader** car the player has to stay behind. What the sample races
+(`sd/follow/easy/*_follow.rac`) show, and what the editor does with it:
+* **No checkpoints.** `numCheckpoints 0`. The Checkpoint tool is greyed out, checkpoints are not drawn or listed, and a mode switch never deletes them:
+  they stay in the project and are simply not written to the `.rac` (the Race panel says so).
+* **No player start.** `PlayerPosDir` is the placeholder `0 0 0  0 0 1` in every sample, so the START car is not drawn, the Racer tool's Player
+  subtool is hidden, and switching a race to Follow resets the stored start to that placeholder (one undo step).
+* **One leader.** `numOpponents 1`, car `vp_jetta_03` in every sample (an untouched Car type field in the Racer tool gives it). The Opponent subtool
+  places the leader and refuses a second one; it is drawn labelled LEADER. Its route is the race's AI route as always (Shortcut tool); the samples build
+  the route almost entirely from shortcuts. The leader carries no rubber band.
+* **Settings.** `FollowMaxDistance` (200) and `FollowCountdown` (5) are in every race's header and only the follow mode shows them in the Race panel. A
+  ring of FollowMaxDistance is drawn around the leader. Their exact meaning (how far the player may fall behind, and for how long) is read from the
+  names; the files do not state it.
+* `tests/follow_test.gd` checks the mode, the export and the round trip (also of every `RaceType follow` file under a folder).
+
 ## AI route: ONE route per race
 The race has a single AI route (`RaceData.shared_opponent.route`); every opponent is written with it. There are no per-opponent routes,
 overrides or ramifications any more (`RouteMerge.split` keeps the fullest route of an imported race; old projects drop theirs on load).

@@ -176,13 +176,23 @@ func pixel_scale() -> float:
 	return float(viewport.size.x) / maxf(size.x, 1.0)
 
 func frame_all() -> void:
+	var mode := Editor.race.mode()
 	var pts: Array[Vector3] = []
-	for cp in Editor.race.checkpoints:
-		pts.append(cp.position)
-	pts.append(Editor.race.player_position)
-	if Editor.race.checkpoints.is_empty() and Editor.city_map != null:
+	if mode.has_checkpoints:
+		for cp in Editor.race.checkpoints:
+			pts.append(cp.position)
+	if mode.has_player_start: # a follow race has none (its PlayerPosDir is a placeholder at 0,0,0)
+		pts.append(Editor.race.player_position)
+	else:
+		for o in Editor.race.opponents:
+			pts.append(o.position)
+	if pts.is_empty():
+		pts.append(Vector3.ZERO)
+	# Nothing to frame but a start (no checkpoints, or a mode without any): show the whole city instead.
+	var no_course := Editor.race.checkpoints.is_empty() or not mode.has_checkpoints
+	if no_course and Editor.city_map != null:
 		pts = [Editor.city_map.aabb.position, Editor.city_map.aabb.end]
-	elif Editor.race.checkpoints.is_empty() and Editor.bounds.has(BoundMesh.KIND_COLLISION):
+	elif no_course and Editor.bounds.has(BoundMesh.KIND_COLLISION):
 		var bb: AABB = (Editor.bounds[BoundMesh.KIND_COLLISION] as BoundMesh).aabb
 		pts = [bb.position, bb.end]
 	camera.frame(pts)

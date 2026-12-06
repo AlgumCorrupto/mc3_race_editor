@@ -250,9 +250,11 @@ static func serialize_race(race: RaceData) -> String:
 		elif token == "player":
 			out.append("PlayerPosDir %s  %s " % [TextUtil.v3(race.player_position), TextUtil.v3(race.player_direction)])
 		elif token == "checkpoints":
-			out.append("numCheckpoints %d " % race.checkpoints.size())
+			# A mode without checkpoints (follow) writes none; the ones the project holds are kept there, not lost.
+			var cps: Array = race.checkpoints if race.mode().has_checkpoints else []
+			out.append("numCheckpoints %d " % cps.size())
 			out.append("")
-			for c in race.checkpoints:
+			for c in cps:
 				out.append(c.serialize())
 		elif token == "opponents":
 			out.append("numOpponents %d " % race.opponents.size())

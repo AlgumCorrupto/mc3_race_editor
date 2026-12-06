@@ -22,6 +22,9 @@ var mode_id: String = "sprint"
 var laps: int = 1
 var player_position := Vector3.ZERO
 var player_direction := Vector3(-1, 0, 0)
+## Follow races have no player start: the stock ones all write this placeholder (RaceMode.has_player_start).
+const FOLLOW_PLAYER_POSITION := Vector3.ZERO
+const FOLLOW_PLAYER_DIRECTION := Vector3(0, 0, 1)
 
 var scalars: Dictionary = {} ## key -> raw text after the key
 var checkpoints: Array[CheckpointData] = []
@@ -92,6 +95,29 @@ func sync_cop_types() -> void:
 func mode() -> RaceMode:
 	return RaceMode.by_id(mode_id)
 
+# ------------------------------------------------------------- follow settings
+
+## `FollowMaxDistance` / `FollowCountdown`: header scalars of every race, used by follow races (200 / 5 in the stock ones).
+## Exposed as properties so the Race panel edits them through SetPropertyCommand (undoable).
+var follow_max_distance: float:
+	get: return _scalar_float("FollowMaxDistance", 200.0)
+	set(v): _set_scalar_float("FollowMaxDistance", v)
+
+var follow_countdown: float:
+	get: return _scalar_float("FollowCountdown", 5.0)
+	set(v): _set_scalar_float("FollowCountdown", v)
+
+func _scalar_float(key: String, fallback: float) -> float:
+	var t := TextUtil.tokens(str(scalars.get(key, "")))
+	return float(t[0]) if not t.is_empty() else fallback
+
+func _set_scalar_float(key: String, v: float) -> void:
+	scalars[key] = TextUtil.f(v)
+	var token := "scalar:" + key
+	if not layout.has(token): # a race whose header lacked the line: write it in front of the player line
+		var at := layout.find("player")
+		layout.insert(at if at != -1 else layout.size(), token)
+
 func display_name() -> String:
 	if file_path != "":
 		return file_path.get_file().get_basename()
@@ -128,6 +154,10 @@ static func create_new(p: Dictionary) -> RaceData:
 	r.laps = int(p.get("laps", 1))
 	r.info.race_type = r.mode().race_type
 	r.info.num_laps = r.laps
+	if not r.mode().has_player_start:
+		r.player_position = FOLLOW_PLAYER_POSITION
+		r.player_direction = FOLLOW_PLAYER_DIRECTION
+		r.info.start_beacon = r.player_position
 	return r
 
 static func create_default() -> RaceData:

@@ -203,7 +203,7 @@ func _rebuild_now() -> void:
 	var beacon_uv := PackedVector2Array()
 	var H := CheckpointData.height()
 	var mode := race.mode()
-	var count := race.checkpoints.size()
+	var count := race.checkpoints.size() if mode.has_checkpoints else 0 # follow races: none drawn (kept in the project)
 	var show_move_gizmo := Editor.current_tool != null and Editor.current_tool.id == &"edit" \
 		and Editor.current_tool.subtool == &"move"
 	for i in count:
@@ -266,13 +266,19 @@ func _rebuild_now() -> void:
 		add_child(fill_mi)
 
 	# Player start and opponents: the car model, one solid colour, facing their direction
-	var sc := _col(race, COL_START)
-	_car(race.player_position, race.player_direction, sc)
-	_label(race.player_position + Vector3(0, 4, 0), "START", sc)
-	_car_proxy(race, race.player_position, race.player_direction)
+	if mode.has_player_start: # a follow race has none: its PlayerPosDir is a (0,0,0) placeholder
+		var sc := _col(race, COL_START)
+		_car(race.player_position, race.player_direction, sc)
+		_label(race.player_position + Vector3(0, 4, 0), "START", sc)
+		_car_proxy(race, race.player_position, race.player_direction)
 	for o in race.opponents:
-		_car(o.position, o.direction, _col(o, COL_OPP))
+		var oc := _col(o, COL_OPP)
+		_car(o.position, o.direction, oc)
 		_car_proxy(o, o.position, o.direction)
+		if mode.single_opponent:
+			# Follow race: this car is the leader. The ring is FollowMaxDistance around it.
+			_label(o.position + Vector3(0, 4, 0), "LEADER", oc)
+			_ring(lines, o.position, race.follow_max_distance, Color(oc, 0.45), 96)
 
 	# Props: a box with a nose arrow (the +Z side), the type as label
 	for p in race.props:
