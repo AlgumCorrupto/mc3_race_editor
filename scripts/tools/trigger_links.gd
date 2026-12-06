@@ -30,6 +30,10 @@ const TRAIN_ARGS_AFTER_INDEX: Array[String] = ["-1", "0.000000", "-111", "-222"]
 ## What follows the opponent index in a NEW `Event 16` (3076 of the 3089 lines of the sample races have `4` after the index;
 ## the other 13 have `-1`; what the 4 means is not known).
 const NITRO_ARGS_AFTER_INDEX: Array[String] = ["4", "0.000000", "-111", "-222"]
+## The same line aimed at an opponent that has `DisabledAtStart 1`: in the 56 San Diego sample races that have such opponents,
+## 18 of the 19 `Event 16` lines that point at one carry `-1` after the index (against 14 of 3106 for the others), so
+## `-1` is "enable / bring in this opponent": tested in the game (a cop with `DisabledAtStart 1` appears when its trigger fires).
+const ENABLE_ARGS_AFTER_INDEX: Array[String] = ["-1", "0.000000", "-111", "-222"]
 
 ## New timers start here (the unit of `Timer` is not confirmed, the sample races use small whole numbers).
 const DEFAULT_TIMER := 5.0
@@ -176,8 +180,10 @@ static func owner_of(e: EventData, race: RaceData = null) -> TriggerData:
 	return null
 
 ## Short text for an event that is not an ambient start: `type 22: 87 0 -4.0 278 -1`.
+## Type 16 (the opponent event) is shown as `ControlledOpponents: ...`.
 static func raw_text(e: EventData) -> String:
-	return "type %d: %s" % [e.type_id, " ".join(e.args)] if not e.args.is_empty() else "type %d" % e.type_id
+	var head := "ControlledOpponents" if e.type_id == EVENT_NITRO else "type %d" % e.type_id
+	return "%s: %s" % [head, " ".join(e.args)] if not e.args.is_empty() else head
 
 ## What is probably wrong with the links: [{ "text": String, "item": Object }].
 static func warnings(race: RaceData = null) -> Array[Dictionary]:
@@ -233,10 +239,15 @@ static func _train_args(index: int) -> PackedStringArray:
 	return a
 
 ## The args a new `Event 16 <index>` gets: the index plus what the sample races have after it.
-static func _nitro_args(index: int) -> PackedStringArray:
+static func _nitro_args(index: int, target: OpponentData = null) -> PackedStringArray:
 	var a := PackedStringArray([str(index)])
-	a.append_array(PackedStringArray(NITRO_ARGS_AFTER_INDEX))
+	var after := ENABLE_ARGS_AFTER_INDEX if is_disabled_at_start(target) else NITRO_ARGS_AFTER_INDEX
+	a.append_array(PackedStringArray(after))
 	return a
+
+## True when `o` has `DisabledAtStart 1`: it is not in the race until something brings it in.
+static func is_disabled_at_start(o: OpponentData) -> bool:
+	return o != null and OpponentTraits.top_value(o, "DisabledAtStart") == "1"
 
 ## "When `t` fires, start `target`" (ONE undo step): `Event 10 <index>` for an ambient, `Event 12 <index>` for a tram,
 ## `Event 16 <index>` for an opponent (probable nitro).
@@ -257,8 +268,9 @@ static func link(t: TriggerData, target: Object) -> EventData:
 			e.args = _train_args(idx)
 			undo_text = "Connect trigger to tram"
 		EVENT_NITRO:
-			e.args = _nitro_args(idx)
-			undo_text = "Connect trigger to opponent (nitro)"
+			var opp := target as OpponentData
+			e.args = _nitro_args(idx, opp)
+			undo_text = "Connect trigger to opponent (enable)" if is_disabled_at_start(opp) else "Connect trigger to opponent (nitro)"
 		_:
 			e.args = _ambient_args(idx, race)
 	Editor.history.execute(ArrayInsertCommand.new(t.events, e, -1, undo_text))

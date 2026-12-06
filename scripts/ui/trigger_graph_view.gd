@@ -114,6 +114,10 @@ func _on_race_replaced() -> void:
 func has_selected_link() -> bool:
 	return not _sel_link.is_empty()
 
+## The event line of the selected link / "other event" card, or null.
+func selected_event() -> EventData:
+	return _sel_link.get("e", null) if not _sel_link.is_empty() else null
+
 ## Del in the graph: the selected link / other event, else the selected ambients, trams and triggers
 ## (a connected one too: its links go with it). True if anything was deleted.
 func delete_selected() -> bool:

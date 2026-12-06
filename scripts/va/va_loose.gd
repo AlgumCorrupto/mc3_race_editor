@@ -16,6 +16,12 @@ const FACING_YAW_DEG := 180.0
 static var _cache: Dictionary = {} ## folder path -> VaPack.Model (null = not readable)
 static var _index: Dictionary = {} ## "<game path>" -> { lower-case vehicle name -> folder path }
 static var _index_for: String = "<unset>"
+static var last_error: String = "" ## why the last model() call gave null (shown in the model tooltip + printed to the console)
+
+static func _fail(vehicle: String, why: String) -> VaPack.Model:
+	last_error = "%s: %s" % [vehicle, why]
+	push_warning("VaLoose " + last_error)
+	return null
 
 ## <game path>/assets/vehicle (folders matched case-insensitively), or "" when it is not there.
 static func vehicle_dir() -> String:
@@ -66,6 +72,10 @@ static func has_vehicle(vehicle: String) -> bool:
 static func model(vehicle: String, wheels: bool = true) -> VaPack.Model:
 	var folder: String = folders().get(vehicle.to_lower(), "")
 	if folder == "":
+		if vehicle_dir() == "":
+			last_error = "<game path>/assets/vehicle not found (game path = '%s')" % Settings.game_path
+		else:
+			last_error = "no folder %s with a %s.type in %s" % [vehicle, vehicle, vehicle_dir()]
 		return null
 	var key := "%s|%s" % [folder, wheels]
 	if _cache.has(key):
@@ -90,10 +100,11 @@ static func _file_ci(folder: String, name: String) -> String:
 static func _build(folder: String, vehicle: String, wheels: bool) -> VaPack.Model:
 	var type_path := _find_type(folder, folder.get_file())
 	if type_path == "":
-		return null
-	var pieces := _high_pieces(FileAccess.get_file_as_string(type_path))
+		return _fail(vehicle, "no .type file")
+	var type_text := FileAccess.get_file_as_string(type_path)
+	var pieces := _high_pieces(type_text)
 	if pieces.is_empty():
-		return null
+		return _fail(vehicle, "no 'high <n> <file> <bone> ...' line in the .type (%d bytes read)" % type_text.length())
 	var bones := _skeleton(_file_ci(folder, folder.get_file() + ".skel"))
 	var mesh := ArrayMesh.new()
 	var out := VaPack.Model.new()
@@ -103,7 +114,8 @@ static func _build(folder: String, vehicle: String, wheels: bool) -> VaPack.Mode
 	var turn := Basis(Vector3.UP, deg_to_rad(FACING_YAW_DEG))
 	# One surface per kind (body, wheel): a vehicle is two draw calls however many pieces its .type lists, and a race can hold
 	# a couple of hundred of them.
-	var by_kind := {} # kind -> [PackedVector3Array positions, PackedVector3Array normals]
+	var pos_by_kind := {} # kind -> PackedVector3Array
+	var nrm_by_kind := {} # kind -> PackedVector3Array
 	for p in pieces:
 		var fname: String = p["file"]
 		var kind := _kind(fname)
@@ -111,20 +123,25 @@ static func _build(folder: String, vehicle: String, wheels: bool) -> VaPack.Mode
 			continue
 		var path := _file_ci(folder, fname)
 		if path == "":
+			push_warning("VaLoose %s: mesh %s listed in the .type is not in the folder" % [vehicle, fname])
 			continue
 		var geo := _read_mesh(FileAccess.get_file_as_string(path))
 		var verts: PackedVector3Array = geo[0]
 		var normals: PackedVector3Array = geo[1]
 		if verts.is_empty():
+			push_warning("VaLoose %s: %s gave no triangles (mesh text not understood)" % [vehicle, fname])
 			continue
 		var shift: Vector3 = bones.get(int(p["bone"]), Vector3.ZERO)
 		for i in verts.size():
 			verts[i] = turn * (verts[i] + shift)
 			normals[i] = turn * normals[i]
-		if not by_kind.has(kind):
-			by_kind[kind] = [PackedVector3Array(), PackedVector3Array()]
-		(by_kind[kind][0] as PackedVector3Array).append_array(verts)
-		(by_kind[kind][1] as PackedVector3Array).append_array(normals)
+		# Take the packed arrays out, grow them, put them back: appending to a copy made by a cast would be lost.
+		var pv: PackedVector3Array = pos_by_kind.get(kind, PackedVector3Array())
+		pv.append_array(verts)
+		pos_by_kind[kind] = pv
+		var nv: PackedVector3Array = nrm_by_kind.get(kind, PackedVector3Array())
+		nv.append_array(normals)
+		nrm_by_kind[kind] = nv
 		for v in verts:
 			if not have:
 				bounds = AABB(v, Vector3.ZERO)
@@ -132,16 +149,18 @@ static func _build(folder: String, vehicle: String, wheels: bool) -> VaPack.Mode
 			else:
 				bounds = bounds.expand(v)
 	for kind in ["body", "wheel"]:
-		if not by_kind.has(kind):
+		if not pos_by_kind.has(kind):
 			continue
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = by_kind[kind][0]
-		arrays[Mesh.ARRAY_NORMAL] = by_kind[kind][1]
+		arrays[Mesh.ARRAY_VERTEX] = pos_by_kind[kind]
+		arrays[Mesh.ARRAY_NORMAL] = nrm_by_kind[kind]
+		var before := mesh.get_surface_count()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		kinds.append(kind)
-	if not have:
-		return null
+		if mesh.get_surface_count() > before: # only a surface that exists gets a kind
+			kinds.append(kind)
+	if not have or mesh.get_surface_count() == 0:
+		return _fail(vehicle, "none of the %d pieces gave triangles" % pieces.size())
 	out.mesh = mesh
 	out.kinds = kinds
 	out.bounds = bounds

@@ -21,8 +21,9 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="RaceEditor"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.1764706, 0.16470589, 0.18039216, 1)
-boot_splash/image="uid://cusjet5b1a7h6"
-config/icon="uid://cusjet5b1a7h6"
+boot_splash/stretch_mode=5
+boot_splash/image="uid://y7po3g8ruq8"
+config/icon="uid://y7po3g8ruq8"
 
 [autoload]
 

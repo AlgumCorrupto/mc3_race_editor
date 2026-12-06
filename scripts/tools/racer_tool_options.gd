@@ -20,10 +20,27 @@ func _ready() -> void:
 	add_child(l)
 	var e := LineEdit.new()
 	e.custom_minimum_size.x = 160
-	e.placeholder_text = "(same as last opponent)"
-	e.text = _tool.car_type
-	e.text_changed.connect(func(t: String) -> void: _tool.car_type = t)
-	add_child(e)
+	if _tool.subtool == RacerTool.COP:
+		e.placeholder_text = OpponentData.COP_CAR_TYPES[0]
+		e.text = _tool.cop_car_type
+		e.text_changed.connect(func(t: String) -> void: _tool.cop_car_type = t)
+		add_child(e)
+		var stock := OptionButton.new()
+		stock.tooltip_text = "Police cars of the stock races"
+		stock.add_item("Stock cop cars...")
+		for c in OpponentData.COP_CAR_TYPES:
+			stock.add_item(c)
+		stock.item_selected.connect(func(i: int) -> void:
+			if i > 0:
+				e.text = stock.get_item_text(i)
+				_tool.cop_car_type = e.text
+			stock.select(0))
+		add_child(stock)
+	else:
+		e.placeholder_text = "(same as last opponent)"
+		e.text = _tool.car_type
+		e.text_changed.connect(func(t: String) -> void: _tool.car_type = t)
+		add_child(e)
 	add_child(SnapCheckBox.new())
 	var h := Label.new()
 	h.text = "(hold and drag after placing to aim)"

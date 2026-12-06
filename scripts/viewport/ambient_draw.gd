@@ -28,6 +28,8 @@ static func model_tip(vehicle: String) -> String:
 	if model(vehicle) != null:
 		return ""
 	var why := VaLibrary.status
+	if VaLoose.last_error != "":
+		why = "Loose folder: %s\n%s" % [VaLoose.last_error, why]
 	if why == "":
 		why = "Not in <game path>/assets/vehicle/%s/ and not in a <city>_traffic.pck." % vehicle
 	return "%s has no model, so it is drawn as a box.\n%s\nSet the game path in Options > Settings, or use Load .pck...." % [vehicle, why]
@@ -78,7 +80,7 @@ static func make_instance(vehicle: String, color: Color, alpha: float = 1.0) -> 
 	var m := model(vehicle)
 	if m != null:
 		mi.mesh = m.mesh
-		for s in m.kinds.size():
+		for s in mini(m.kinds.size(), m.mesh.get_surface_count()):
 			mi.set_surface_override_material(s, _material(color, m.kinds[s], alpha))
 	else:
 		var box := BoxMesh.new()

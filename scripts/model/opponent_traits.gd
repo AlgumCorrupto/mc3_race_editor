@@ -171,3 +171,133 @@ static func fill_personality(o: OpponentData, race: RaceData) -> void:
 			var cmd := set_personality(o, key, PERSONALITY_DEFAULT)
 			if cmd != null:
 				cmd.do_it(race)
+
+
+# ------------------------------------------------------------------ other opponent settings
+
+## Single-value lines of an opponent block that the game's own races vary (survey of the 1010 opponents of the stock
+## San Diego races): the on / off flags and the numbers. Written as `\tKey value `.
+const SETTING_FLAGS := ["DisabledAtStart", "RemoveAtEnd", "RespawnCop", "AttackPlayersOnly",
+		"CopBehaveRam", "CopBehaveNudge", "CopBehaveBlock", "CopBehaveAlongside"]
+const SETTING_NUMBERS := ["InitialSpeed", "ThrottleLimit", "ModValue"]
+## The RubberBand block: `NumUsedRubberBand 7` + `RubberBand { 7 lines }` (0 and no block = no rubber band).
+const NUM_RUBBER := "NumUsedRubberBand"
+const RUBBER := "RubberBand"
+const RUBBER_KEYS := ["RubberBandMinDist", "RubberBandMaxDist", "RubberBandMinThrottle", "RubberBandBehindMaxThrottle",
+		"RubberBandMinSpeed", "RubberBandBehindMinDist", "RubberBandBehindMaxDist"]
+## The most common values of the stock races (386 of 393 blocks).
+const RUBBER_DEFAULTS := [25.0, 75.0, 0.6, 1.0, 70.0, 10.0, 25.0]
+
+## The value of the top-level line `key` as text, "" when the opponent has no such line.
+static func top_value(o: OpponentData, key: String) -> String:
+	var i := _top_index(o.other_lines, key)
+	if i == -1:
+		return ""
+	var tk := TextUtil.tokens(o.other_lines[i])
+	return tk[1] if tk.size() > 1 else ""
+
+static func _same_value(a: String, b: String) -> bool:
+	if a == b:
+		return true
+	return a.is_valid_float() and b.is_valid_float() and absf(float(a) - float(b)) < 0.0000005
+
+## Sets the top-level line `key` to `value` (a line is added, before the rubber band / personality part, if missing).
+static func set_top_value(o: OpponentData, key: String, value: String) -> EditorCommand:
+	var lines := o.other_lines
+	var idx := _top_index(lines, key)
+	if idx != -1:
+		if _same_value(top_value(o, key), value):
+			return null
+		var old := lines[idx]
+		var indent := old.substr(0, old.length() - old.lstrip(" \t").length())
+		return OpponentLinesCommand.new(o, [{"lo": idx, "hi": idx + 1, "lines": ["%s%s %s " % [indent, key, value]]}], "Set %s" % key)
+	var at := -1
+	for anchor in [NUM_RUBBER, NUM_PERSONALITY, "NumCarAiInfo"]:
+		at = _top_index(lines, anchor)
+		if at != -1:
+			break
+	if at == -1:
+		at = lines.size()
+	return OpponentLinesCommand.new(o, [{"lo": at, "hi": at, "lines": ["\t%s %s " % [key, value]]}], "Set %s" % key)
+
+## The rubber band block of `lines`: {num: index of NumUsedRubberBand or -1, header: index of `RubberBand` or -1,
+## close: index of the block's `}` or -1, entries: [{index, key, value}]}.
+static func _rubber(lines: Array[String]) -> Dictionary:
+	var res := {"num": _top_index(lines, NUM_RUBBER), "header": -1, "close": -1, "entries": []}
+	var h := _top_index(lines, RUBBER)
+	if h == -1 or h + 1 >= lines.size() or lines[h + 1].strip_edges() != "{":
+		return res
+	var entries: Array = []
+	var depth := 0
+	for i in range(h + 1, lines.size()):
+		var t := lines[i].strip_edges()
+		if t == "{":
+			depth += 1
+		elif t == "}":
+			depth -= 1
+			if depth == 0:
+				res["header"] = h
+				res["close"] = i
+				res["entries"] = entries
+				return res
+		elif t != "" and depth == 1:
+			var tk := TextUtil.tokens(t)
+			entries.append({"index": i, "key": tk[0], "value": tk[1] if tk.size() > 1 else ""})
+	return res
+
+static func has_rubber_band(o: OpponentData) -> bool:
+	return _rubber(o.other_lines)["header"] != -1
+
+## Value of rubber band entry `key` as text, "" if the opponent has no block / no such entry.
+static func rubber_value(o: OpponentData, key: String) -> String:
+	for e in _rubber(o.other_lines)["entries"]:
+		if e["key"] == key:
+			return str(e["value"])
+	return ""
+
+## Turns the rubber band on (a block with the usual values) or off (block removed, NumUsedRubberBand 0).
+static func set_rubber_band(o: OpponentData, on: bool) -> EditorCommand:
+	var lines := o.other_lines
+	var r := _rubber(lines)
+	var has_block: bool = r["header"] != -1
+	if on == has_block:
+		return null
+	var num: int = r["num"]
+	var ops: Array = []
+	if not on:
+		ops.append({"lo": r["header"], "hi": r["close"] + 1, "lines": []})
+		if num != -1:
+			ops.append({"lo": num, "hi": num + 1, "lines": ["\t%s 0 " % NUM_RUBBER]})
+		return OpponentLinesCommand.new(o, ops, "Remove rubber band")
+	var block: Array = ["\t%s %d " % [NUM_RUBBER, RUBBER_KEYS.size()], "\t" + RUBBER, "\t{"]
+	for i in RUBBER_KEYS.size():
+		block.append("\t\t%s %s " % [RUBBER_KEYS[i], TextUtil.f(RUBBER_DEFAULTS[i])])
+	block.append("\t}")
+	if num != -1:
+		ops.append({"lo": num, "hi": num + 1, "lines": block})
+	else:
+		var at := -1
+		for anchor in [NUM_PERSONALITY, "NumCarAiInfo"]:
+			at = _top_index(lines, anchor)
+			if at != -1:
+				break
+		if at == -1:
+			at = lines.size()
+		ops.append({"lo": at, "hi": at, "lines": block})
+	return OpponentLinesCommand.new(o, ops, "Add rubber band")
+
+## Sets rubber band entry `key` (null when the opponent has no block, or the value is the same).
+static func set_rubber_value(o: OpponentData, key: String, value: String) -> EditorCommand:
+	var lines := o.other_lines
+	var r := _rubber(lines)
+	if r["header"] == -1:
+		return null
+	for e in r["entries"]:
+		if e["key"] == key:
+			if _same_value(str(e["value"]), value):
+				return null
+			var old := lines[e["index"]]
+			var indent := old.substr(0, old.length() - old.lstrip(" \t").length())
+			return OpponentLinesCommand.new(o, [{"lo": e["index"], "hi": e["index"] + 1, "lines": ["%s%s %s " % [indent, key, value]]}], "Set %s" % key)
+	var close: int = r["close"]
+	return OpponentLinesCommand.new(o, [{"lo": close, "hi": close, "lines": ["\t\t%s %s " % [key, value]]}], "Set %s" % key)

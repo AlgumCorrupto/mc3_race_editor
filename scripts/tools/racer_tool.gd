@@ -4,6 +4,7 @@ extends EditorTool
 ## Subtools (toolbar row 2):
 ##   Opponent  click the world to add an opponent (snapped to the bound); keep the button
 ##             held and drag to rotate it (Shift: 15 degree steps).
+##   Cop       the same, but the new opponent is a police car (is_cop; its car type goes to the .rinf's CopCarTypes).
 ##   Player    click to put the player's start there; hold and drag to rotate it.
 ## Moving / rotating placed racers is done with the Edit tool (Move / Rotate subtools).
 ## Every gesture is ONE undo step. Delete / Backspace removes the selected opponents.
@@ -13,12 +14,16 @@ extends EditorTool
 
 const OPPONENT := &"opponent"
 const PLAYER := &"player"
+const COP := &"cop"
 const AIM_DEADZONE := 4.0 ## pixels before a press counts as a drag
 
 ## Car type given to new opponents (starts as the default car; blank = same as the last opponent in the race).
 var car_type: String = OpponentData.DEFAULT_CAR_TYPE
+## Car type given to new cops (Cop subtool).
+var cop_car_type: String = OpponentData.COP_CAR_TYPES[0]
 
 var _sub_opponent: Dictionary
+var _sub_cop: Dictionary
 var _sub_player: Dictionary
 var _vp: RaceViewport
 var _target: Object ## OpponentData being placed/moved, or RaceData (= player start)
@@ -34,8 +39,9 @@ func _init() -> void:
 	hint = "Place the player start and the opponents."
 	shortcut_key = KEY_7
 	_sub_opponent = {"id": OPPONENT, "name": "Opponent", "hint": "Click to place an opponent; hold and drag to rotate it. Move / rotate placed ones with the Edit tool."}
+	_sub_cop = {"id": COP, "name": "Cop", "hint": "Click to place a police car; hold and drag to rotate it. Pick its car in Car type; the Edit tool changes its settings."}
 	_sub_player = {"id": PLAYER, "name": "Player", "hint": "Click to set the player's start; hold and drag to rotate it. Move / rotate it with the Edit tool."}
-	subtools = [_sub_opponent, _sub_player]
+	subtools = [_sub_opponent, _sub_cop, _sub_player]
 	subtool = OPPONENT
 	# A mode change (Race panel, undo / redo) or a different race can hide the Player subtool.
 	Editor.history.changed.connect(_sync_subtools)
@@ -61,6 +67,7 @@ func _sync_subtools() -> void:
 	var want: Array[Dictionary] = []
 	if not mode.no_opponents:
 		want.append(_sub_opponent)
+		want.append(_sub_cop)
 	if mode.has_player_start:
 		want.append(_sub_player)
 	if want.is_empty():
@@ -80,6 +87,10 @@ func _sync_subtools() -> void:
 	if not keeps:
 		subtool = want[0]["id"]
 	subtool_changed.emit()
+
+## True for the subtools that add an AI car (Opponent, Cop).
+func _places_opponent() -> bool:
+	return subtool == OPPONENT or subtool == COP
 
 ## True when a second opponent would break the mode (follow: one leader).
 func _leader_taken() -> bool:
@@ -135,10 +146,10 @@ func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 		return false # an existing racer: normal click-to-select (move / rotate it with the Edit tool)
 	if subtool == PLAYER and not race.mode().has_player_start:
 		return true # a follow race has no player start
-	if subtool == OPPONENT and _opponents_refused():
+	if _places_opponent() and _opponents_refused():
 		Editor.notify(NO_OPPONENTS_MSG)
 		return true
-	if subtool == OPPONENT and _leader_taken():
+	if _places_opponent() and _leader_taken():
 		Editor.notify(LEADER_TAKEN_MSG)
 		return true
 	var g := vp.pick_placement(mb.position, _reference_y())
@@ -152,7 +163,11 @@ func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 		_target = race
 	else:
 		var o := OpponentData.new()
-		o.car_type = new_car_type()
+		if subtool == COP:
+			o.car_type = cop_car_type.strip_edges() if cop_car_type.strip_edges() != "" else OpponentData.COP_CAR_TYPES[0]
+			o.is_cop = true
+		else:
+			o.car_type = new_car_type()
 		o.direction = race.player_direction
 		o.other_lines = OpponentData.default_lines()
 		_target = o
@@ -197,7 +212,7 @@ func _release() -> bool:
 		race.opponents.erase(t)
 		t.position = new_pos
 		t.direction = new_dir
-		Editor.history.execute(ArrayInsertCommand.new(race.opponents, t, -1, "Add opponent"))
+		Editor.history.execute(ArrayInsertCommand.new(race.opponents, t, -1, "Add cop" if t.is_cop else "Add opponent"))
 	else:
 		set_pos(t, _old_pos)
 		set_dir(t, _old_dir)
@@ -271,12 +286,12 @@ static func set_dir(t: Object, v: Vector3) -> void:
 
 func _reference_y() -> float:
 	var race := Editor.race
-	if subtool == OPPONENT and not race.opponents.is_empty():
+	if _places_opponent() and not race.opponents.is_empty():
 		return race.opponents.back().position.y
 	return race.player_position.y
 
 func _update_preview(vp: RaceViewport, pos: Vector2) -> void:
-	if subtool == OPPONENT and (_opponents_refused() or _leader_taken()):
+	if _places_opponent() and (_opponents_refused() or _leader_taken()):
 		vp.clear_preview() # nothing can be placed
 		return
 	var g := vp.pick_placement(pos, _reference_y())

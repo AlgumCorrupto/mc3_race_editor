@@ -56,6 +56,7 @@ func _ready() -> void:
 	add_child(pl)
 	_nitro = _personality_option("UseNitro")
 	_burnout = _personality_option("UseBurnoutStart")
+	add_child(OpponentSettingsButton.new())
 	add_child(SnapCheckBox.new())
 	set_process(true)
 

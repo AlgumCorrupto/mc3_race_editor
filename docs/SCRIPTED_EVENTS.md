@@ -43,10 +43,15 @@ has two triggers for the same tram). So a tram that no trigger starts is reporte
 (`-1`, once `5`) and the 3rd (`0.0` or `-3.0`) are unknown and new links use `-1` / `0.000000`. Deleting a tram that is not the last shifts the numbers
 of the ones after it (the status bar warns, like for ambients). The Trigger Graph does not show trams yet: it still lists `Event 12` as a raw event.
 
+**Changing a link's action:** in the Trigger Graph, click the link to an opponent (its curve or its "other event" card): a row appears with an **Action** menu, *Enable opponent (-1)* or *Nitro? (4)*, which rewrites the number after the opponent index (one undo step). Any other value is shown as *Other (n)*.
+
 **Opponents (probable nitro, `Event 16`)**: the Connect subtool also links a trigger to an opponent: `Event 16 <opponent index> 4 0.000000 -111 -222`
 (`TriggerLinks.EVENT_NITRO`). Evidence, NOT verified in the game: the MC2 exporter (`export_builder.py`) writes its per-opponent nitro triggers as
 `Event 15 <opponent index> 4 0.000000 -111 -222`, the same layout; in the 62 sample races that use type 16 every trigger has exactly one such event
 (3088 of 3089), the index is always below the number of opponents (racers 0-6, cops / blockers never), and 374 trigger lines are repeated once per racer.
+**Disabled opponents:** an opponent with `DisabledAtStart 1` (63 in the 56 San Diego sample races that have any, nearly all cops) is linked as `Event 16 <index> -1 0.000000 -111 -222`
+(`TriggerLinks.ENABLE_ARGS_AFTER_INDEX`): 18 of the 19 `Event 16` lines that point at one have `-1`, against 14 of 3106 for the others, so `-1` is "enable / bring in
+this opponent": **verified in the game** (a cop with `DisabledAtStart 1` appears when its trigger fires). The Connect row says `[enable]` instead of `[nitro?]` for these. The `4` variant is still unverified; 45 of the 63 disabled opponents have no trigger pointing at them at all.
 Unknown: the meaning of the `4` (3076 lines; 13 have `-1`), and what `OpponentTriggered` in the trigger's `TriggerBy` means next to the event index (it is 0 on
 many lines whose index is 1-6). A race has dozens of these, so the link lines to the opponents are drawn only while the trigger or the opponent is
 selected. Deleting an opponent that is not the last shifts the numbers of the ones after it (status bar warning). The Trigger Graph still lists them as raw events.

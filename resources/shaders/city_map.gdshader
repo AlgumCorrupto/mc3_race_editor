@@ -16,8 +16,8 @@ render_mode unshaded, cull_disabled;
 //        5 untextured: grey * vertex colour
 // This follows the Blender city importer (mc3_city_importer.py): colours are combined as linear values.
 
-uniform sampler2D tex0 : source_color, filter_nearest_mipmap, repeat_enable;
-uniform sampler2D tex1 : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D tex0 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex1 : source_color, filter_linear_mipmap, repeat_enable;
 uniform int kind = 0;
 uniform vec4 tint_rgba = vec4(1.0);          // tint: multiplier (rgb) and opacity (a); window: light colour
 uniform vec3 base_mul = vec3(1.0);           // extra multiplier (ground tiles with a pale thumbnail are darkened)

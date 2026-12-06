@@ -6,9 +6,15 @@ extends RefCounted
 
 var uid: String = IdUtil.make("op") ## stable id (project file)
 ## The car every new opponent gets (the Racer tool's Car type field starts with it).
-const DEFAULT_CAR_TYPE := "vp_350z_04"
-## The leader car of the stock follow races (all 14 samples use it).
+const DEFAULT_CAR_TYPE := "vp_jetta_03"
 const FOLLOW_CAR_TYPE := "vp_jetta_03"
+const COP_CAR_TYPES: PackedStringArray = [
+	"vp_impalass_cop_s_96", 
+	"vp_impalass_cop_d_96", 
+	"vp_impalass_cop_a_96",
+	"vp_d_tokyo_cop_01",
+	"vp_kwz_cop_98"
+]
 
 var car_type: String = DEFAULT_CAR_TYPE
 ## A police car: its car type is listed in the .rinf's CopCarTypes (RaceData.derive_cops on import,

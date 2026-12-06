@@ -52,7 +52,7 @@ func _refresh() -> void:
 		for tram in TriggerLinks.trains_of(t, race):
 			names.append(SelectionUtil.label_of(tram))
 		for opp in TriggerLinks.opponents_of(t, race):
-			names.append(SelectionUtil.label_of(opp) + " [nitro?]")
+			names.append(SelectionUtil.label_of(opp) + (" [enable]" if TriggerLinks.is_disabled_at_start(opp) else " [nitro?]"))
 		var other := 0
 		for e in t.events:
 			if TriggerLinks.target_of(e, race) == null:

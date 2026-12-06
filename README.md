@@ -26,6 +26,8 @@ First thing to do: run the round-trip test against your sample races:
 ## Tools
 `Select` (1), `Edit` (2, contextual: subtools + properties follow the selection - checkpoint / racer / AI route / trigger line), `Checkpoint` (3), `Shortcut` (4: draw shortcuts, which also build the AI route; see **Shortcuts** below; the former AI Path tool (6) was removed, key 6 is unused), `Scripted Events` (5: **Trigger line** subtool - click twice to draw a line, change it with the Edit tool; **Controlled ambient** subtool - click to put a traffic vehicle (hold + drag to turn it), click again for each node of its path; see **Controlled ambients** below), `Racer` (7: place opponents / player start; drag to rotate; new opponents are `vp_350z_04` unless you change the tool's Car type, and always carry the standard settings and an explicit Personality (`UseNitro` / `UseBurnoutStart`, -1 = default). There is no "not set" personality: a missing entry caused export bugs, so opening a race fills in any missing one), `Prop` (8: place race props, see **Props**).
 
+Opponent settings: with an opponent selected, the Edit tool's racer row has a **Settings...** button: flags (DisabledAtStart, RemoveAtEnd, RespawnCop, AttackPlayersOnly, CopBehave*), InitialSpeed / ThrottleLimit / ModValue and the RubberBand block (on = the stock values). Applies to every selected opponent, undoable.
+
 ## Follow races (mode "Follow", `RaceType follow`)
 A follow race has no checkpoints: the course is the AI route of one **leader** car the player has to stay behind. What the sample races
 (`sd/follow/easy/*_follow.rac`) show, and what the editor does with it:
