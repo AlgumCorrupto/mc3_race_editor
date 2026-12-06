@@ -7,7 +7,7 @@ func _init() -> void:
 	color = Color(0.20, 0.85, 0.30) # green
 
 func label() -> String:
-	return "S"
+	return "S" + _bonus_suffix()
 
 func create_marker(display_color: Color, next: CheckpointData) -> CheckpointMarker:
 	if not ordered or next == null:

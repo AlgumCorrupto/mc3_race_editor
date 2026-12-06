@@ -74,6 +74,7 @@ static func to_dict(race: RaceData) -> Dictionary:
 		},
 		"player": {"pos": _v3(race.player_position), "dir": _v3(race.player_direction)},
 		"scalars": race.scalars,
+		"specific_params": race.specific_params,
 		"checkpoints": race.checkpoints.map(_checkpoint_to_dict),
 		"shared_route": _route_to_dict(race.shared_opponent.route),
 		"opponents": race.opponents.map(_opponent_to_dict.bind(race.shared_opponent.route)),
@@ -349,6 +350,9 @@ static func from_dict(d: Dictionary) -> RaceData:
 	var sc: Dictionary = d.get("scalars", {})
 	for k in sc:
 		race.scalars[str(k)] = str(sc[k])
+	var sp: Dictionary = d.get("specific_params", {})
+	for k in sp:
+		race.specific_params[str(k)] = str(sp[k])
 
 	for cd in d.get("checkpoints", []):
 		var c := CheckpointData.new()
@@ -438,16 +442,16 @@ static func from_dict(d: Dictionary) -> RaceData:
 	race.props_in_file = bool(d.get("props_in_file", false))
 
 	for sd in d.get("prop_splines", []):
-		var sp := PropSplineData.new()
-		sp.uid = str(sd.get("id", IdUtil.make("ps")))
-		sp.type_name = str(sd.get("type", ""))
-		sp.spacing = float(sd.get("spacing", sp.spacing))
-		sp.curved = bool(sd.get("curved", true))
-		sp.cpv_index = int(sd.get("cpvindex", -1))
-		sp.start_frame = float(sd.get("startframe", 0.0))
+		var spline = PropSplineData.new()
+		spline.uid = str(sd.get("id", IdUtil.make("ps")))
+		spline.type_name = str(sd.get("type", ""))
+		spline.spacing = float(sd.get("spacing", sp.spacing))
+		spline.curved = bool(sd.get("curved", true))
+		spline.cpv_index = int(sd.get("cpvindex", -1))
+		spline.start_frame = float(sd.get("startframe", 0.0))
 		for v in sd.get("points", []):
-			sp.points.append(PropSplinePoint.new(_vec(v)))
-		race.prop_splines.append(sp)
+			spline.points.append(PropSplinePoint.new(_vec(v)))
+		race.prop_splines.append(spline)
 
 	for ad in d.get("ambients", []):
 		race.ambients.append(ControlledAmbient.from_dict(ad))

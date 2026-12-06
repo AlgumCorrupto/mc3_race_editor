@@ -26,6 +26,14 @@ var radius: float:
 	set(value):
 		param_b = value
 
+## Frenzy races: seconds this checkpoint adds to the clock. It is the 4th number of the line (param_d): 0 in every
+## checkpoint of the other modes, 2-12 in the frenzy samples. The meaning is inferred from that pattern, the files do not say.
+var time_bonus: float:
+	get:
+		return param_d
+	set(value):
+		param_d = value
+
 ## Height of the checkpoint cylinder (a tall translucent beacon visible across the city).
 static func height() -> float:
 	return Settings.checkpoint_height
@@ -50,10 +58,11 @@ static func parse(line: String) -> CheckpointData:
 	cp.cp_type = t[12]
 	return cp
 
-func serialize() -> String:
+## `keep_time_bonus` false (every mode but frenzy): the 4th number is written as 0, as in the stock races.
+func serialize(keep_time_bonus: bool = true) -> String:
 	if raw_line != "":
 		return raw_line
 	return "Checkpoint %s  %s  %s  %s  %s  %s %s  %d  Type %s " % [
 		TextUtil.v3(position), TextUtil.f(param_a), TextUtil.f(param_b),
-		TextUtil.f(param_c), TextUtil.f(param_d), marker,
+		TextUtil.f(param_c), TextUtil.f(param_d if keep_time_bonus else 0.0), marker,
 		TextUtil.f(marker_size), flags, cp_type]

@@ -41,6 +41,9 @@ static func create(position: Vector3, radius: float, at_index: int = -1) -> Chec
 		cp.param_a = ref.param_a
 		cp.param_c = ref.param_c
 		cp.marker_size = ref.marker_size
+		cp.param_d = ref.param_d # frenzy: the neighbour's time bonus
+	elif Editor.race.mode().checkpoint_time_bonus:
+		cp.param_d = RaceMode.DEFAULT_TIME_BONUS
 	return cp
 
 ## Insert a new checkpoint (one undo step) and select it.

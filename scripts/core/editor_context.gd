@@ -81,7 +81,7 @@ func new_race(params: Dictionary = {}) -> void:
 ## Open a .racep project, or import a game .rac (+ .rinf). Returns true on success.
 func open_race(path: String) -> bool:
 	var r: RaceData
-	var is_project := path.get_extension().to_lower() == ProjectFile.EXTENSION
+	var is_project: bool = path.get_extension().to_lower() == ProjectFile.EXTENSION
 	if is_project:
 		r = ProjectFile.load_file(path)
 		if r == null:

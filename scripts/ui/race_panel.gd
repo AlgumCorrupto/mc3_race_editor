@@ -62,13 +62,19 @@ func _on_mode_selected(idx: int) -> void:
 		return
 	var m := RaceMode.all()[idx]
 	if m.id != Editor.race.mode_id:
+		var had_clock := Editor.race.mode().has_clock
 		Editor.history.begin_group("Change race mode")
 		Editor.history.execute(SetPropertyCommand.new(Editor.race, &"mode_id", m.id))
-		# Keep laps valid for the new mode.
-		if not m.closed_loop and Editor.race.laps != 1:
+		# Keep laps valid for the new mode (only circuit and track have a lap count; frenzy is always one lap).
+		if not m.has_lap_setting() and Editor.race.laps != 1:
 			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"laps", 1))
 		elif m.closed_loop and Editor.race.laps < 2 and m.id == "circuit":
 			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"laps", 2))
+		# RaceStartTime is the clock in frenzy and 0 in every other mode.
+		if m.has_clock and Editor.race.start_time <= 0.0:
+			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"start_time", RaceMode.DEFAULT_START_TIME, "Set start time"))
+		elif had_clock and not m.has_clock and Editor.race.start_time != 0.0:
+			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"start_time", 0.0, "Set start time"))
 		# A mode without a player start (follow) writes the stock placeholder, not wherever the start was.
 		if not m.has_player_start:
 			Editor.history.execute(SetPropertyCommand.new(Editor.race, &"player_position", RaceData.FOLLOW_PLAYER_POSITION))

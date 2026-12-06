@@ -209,7 +209,7 @@ func _rebuild_now() -> void:
 	for i in count:
 		var cp := race.checkpoints[i]
 		var selected := Editor.is_selected(cp)
-		var style := mode.checkpoint_style(i, count)
+		var style := mode.checkpoint_style(i, count, cp)
 		var col := style.display_color(selected)
 		var nxt := race.next_checkpoint(cp)
 		var r := maxf(cp.param_b, 2.0)

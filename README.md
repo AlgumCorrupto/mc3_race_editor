@@ -41,6 +41,29 @@ A follow race has no checkpoints: the course is the AI route of one **leader** c
   names; the files do not state it.
 * `tests/follow_test.gd` checks the mode, the export and the round trip (also of every `RaceType follow` file under a folder).
 
+## Frenzy races (mode "Frenzy", `RaceType frenzy`)
+A frenzy race is a checkpoint race with a clock and an ambient-car goal. What the six sample races (`sd/frenzy/{easy,med,hard}/*.rac`) show, and what the
+editor does with it. The files give names and numbers, not explanations, so what each number *does* is read from the pattern and marked as such:
+* **Checkpoints, one lap, no opponents.** `numCheckpoints` 10-18, `NumOfLaps 1`, `numOpponents 0` in every sample. The Racer tool's Opponent
+  subtool is hidden and refuses to place one; a frenzy race that has opponents says so in the Race panel. There is no AI route to build.
+* **Ring of checkpoints, no finish** (a guess). In 4 of the 6 races the last checkpoint is about one normal gap from the first, as in circuits (in
+  ordered races it is far). So the mode is an ordered closed loop: the arrows point to the next checkpoint, the last one points back to the first,
+  and there is no red finish checkpoint. The race seems to end on the ambient goal below, not on a finish line.
+* **A clock.** `RaceStartTime` is 6-17 s in five samples and 120 in the sixth, where every other mode has 0. The Race panel shows it as *Start
+  time* (a race switched to frenzy gets 10 s, one switched away gets 0 again).
+* **Time bonus per checkpoint.** The 4th number of a `Checkpoint` line (`param_d`) is always 0 in the other modes (1,500+ checkpoints) and 2-12 in
+  frenzy (0 only in the 120 s race). The sums (53-70 s of bonus against 8-17 s of start time) fit "seconds added to the clock", but the files do not
+  say so. `CheckpointData.time_bonus` is that number: the Edit tool shows a *Time bonus (s)* field (frenzy only), the checkpoint label shows it
+  (`3  +4s`), and a new checkpoint copies its neighbour's. Other modes write the number as 0 (the project keeps it, the Race panel reports it).
+* **`RaceSpecificParams` block** before `PlayerPosDir`: `InitialAmbientsPassedGoal` (5, or 200 in the 120 s race), `AmbientsGoalIncrement` (1),
+  `FinalAmbientsPassedGoal` (100 easy, 75 / 200 medium, 300 hard) and `InitialPlayerLives` (3). Read as an ambient-car goal that grows by the increment up
+  to the final one, and lives. `RaceData.specific_params` holds the block as text in file order (so an unknown extra key survives); the Race panel edits
+  the four known ones. Only frenzy writes the block; the project keeps it when the mode changes.
+* **Same machinery as ordered races otherwise**: triggers (`Event 22` / `Event 12`, the kinds the ordered and circuit races also use), trams, ambient
+  roads and props are read and written as always. The `.rinf` carries `RaceType frenzy`, no opponents and low ambient / ped density (0-4 in the samples).
+* `tests/frenzy_test.gd` checks the mode, the header block, the bonuses, the export in other modes and the round trip (also of every
+  `RaceType frenzy` file under a folder).
+
 ## AI route: ONE route per race
 The race has a single AI route (`RaceData.shared_opponent.route`); every opponent is written with it. There are no per-opponent routes,
 overrides or ramifications any more (`RouteMerge.split` keeps the fullest route of an imported race; old projects drop theirs on load).

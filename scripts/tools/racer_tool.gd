@@ -7,6 +7,7 @@ extends EditorTool
 ##   Player    click to put the player's start there; hold and drag to rotate it.
 ## Moving / rotating placed racers is done with the Edit tool (Move / Rotate subtools).
 ## Every gesture is ONE undo step. Delete / Backspace removes the selected opponents.
+## Frenzy races have no opponents: the Opponent subtool is hidden (RaceMode.no_opponents).
 ## Follow races: the one opponent is the leader the player follows (a second one is refused), and the Player
 ## subtool is hidden because a follow race has no player start (RaceMode.has_player_start).
 
@@ -51,18 +52,33 @@ func deactivate() -> void:
 func build_options(c: Control) -> void:
 	c.add_child(RacerToolOptions.new(self))
 
-## Shows the Player subtool only in modes that have a player start.
+## Shows the Opponent subtool only in modes that have opponents (not frenzy) and the Player subtool only in modes that
+## have a player start (not follow).
 func _sync_subtools() -> void:
 	if Editor.race == null:
 		return
-	var want: Array[Dictionary] = [_sub_opponent]
-	if Editor.race.mode().has_player_start:
+	var mode := Editor.race.mode()
+	var want: Array[Dictionary] = []
+	if not mode.no_opponents:
+		want.append(_sub_opponent)
+	if mode.has_player_start:
 		want.append(_sub_player)
-	if want.size() == subtools.size():
+	if want.is_empty():
+		want.append(_sub_opponent) # no mode lacks both; never leave the tool without a subtool
+	var same := want.size() == subtools.size()
+	if same:
+		for i in want.size():
+			if want[i]["id"] != subtools[i]["id"]:
+				same = false
+	if same:
 		return
 	subtools = want
-	if subtool == PLAYER and want.size() == 1:
-		subtool = OPPONENT
+	var keeps := false
+	for s in want:
+		if s["id"] == subtool:
+			keeps = true
+	if not keeps:
+		subtool = want[0]["id"]
 	subtool_changed.emit()
 
 ## True when a second opponent would break the mode (follow: one leader).
@@ -70,6 +86,11 @@ func _leader_taken() -> bool:
 	var race := Editor.race
 	return race.mode().single_opponent and not race.opponents.is_empty()
 
+## True when the mode has no opponents at all (frenzy).
+func _opponents_refused() -> bool:
+	return Editor.race.mode().no_opponents
+
+const NO_OPPONENTS_MSG := "A frenzy race has no opponents."
 const LEADER_TAKEN_MSG := "A follow race has one leader car: move it with the Edit tool, or delete it first."
 
 ## Car type for the next opponent.
@@ -114,6 +135,9 @@ func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 		return false # an existing racer: normal click-to-select (move / rotate it with the Edit tool)
 	if subtool == PLAYER and not race.mode().has_player_start:
 		return true # a follow race has no player start
+	if subtool == OPPONENT and _opponents_refused():
+		Editor.notify(NO_OPPONENTS_MSG)
+		return true
 	if subtool == OPPONENT and _leader_taken():
 		Editor.notify(LEADER_TAKEN_MSG)
 		return true
@@ -252,7 +276,7 @@ func _reference_y() -> float:
 	return race.player_position.y
 
 func _update_preview(vp: RaceViewport, pos: Vector2) -> void:
-	if subtool == OPPONENT and _leader_taken():
+	if subtool == OPPONENT and (_opponents_refused() or _leader_taken()):
 		vp.clear_preview() # nothing can be placed
 		return
 	var g := vp.pick_placement(pos, _reference_y())

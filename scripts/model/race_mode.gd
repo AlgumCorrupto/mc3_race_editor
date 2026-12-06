@@ -21,7 +21,20 @@ var finish_marker: bool
 var has_checkpoints: bool = true ## false: no checkpoints are drawn, placed or written (`numCheckpoints 0`)
 var has_player_start: bool = true ## false: PlayerPosDir is a placeholder (0,0,0), the player start is not drawn or placeable
 var single_opponent: bool = false ## true: the race has exactly one opponent, the leader
+## Frenzy races have no opponents (numOpponents 0 in every sample); the Racer tool's Opponent subtool is hidden.
+var no_opponents: bool = false
+## Frenzy: `RaceStartTime` is the starting clock (6-17 s, 120 in one sample); it is 0 in every other mode.
+var has_clock: bool = false
+## Frenzy: each checkpoint carries a time bonus in seconds (CheckpointData.time_bonus). Every other mode writes 0 there.
+var checkpoint_time_bonus: bool = false
+## Frenzy: the header holds a `RaceSpecificParams` block (RaceData.specific_params); other modes never write it.
+var writes_specific_params: bool = false
 var properties: Array[Dictionary] = []
+
+## Time bonus a new frenzy checkpoint gets when there is no neighbour to copy it from (the samples run 2-12, mostly 3-5).
+const DEFAULT_TIME_BONUS := 4.0
+## Starting clock of a race that becomes frenzy with none set (the samples run 6-17 s, 120 in one).
+const DEFAULT_START_TIME := 10.0
 
 enum CheckpointRole { START, MIDDLE, FINISH }
 
@@ -35,7 +48,7 @@ func checkpoint_role(index: int, count: int) -> CheckpointRole:
 
 ## How checkpoint `index` of `count` looks (colour, label, model inside it). The concrete
 ## style comes from its role; it also knows whether this mode is ordered.
-func checkpoint_style(index: int, count: int) -> CheckpointStyle:
+func checkpoint_style(index: int, count: int, cp: CheckpointData = null) -> CheckpointStyle:
 	var style: CheckpointStyle
 	match checkpoint_role(index, count):
 		CheckpointRole.START: style = StartCheckpointStyle.new()
@@ -43,6 +56,8 @@ func checkpoint_style(index: int, count: int) -> CheckpointStyle:
 		_: style = MiddleCheckpointStyle.new()
 	style.index = index
 	style.ordered = ordered
+	if checkpoint_time_bonus and cp != null:
+		style.time_bonus = cp.time_bonus
 	return style
 
 static var _cache: Array[RaceMode] = []
@@ -61,6 +76,7 @@ static func all() -> Array[RaceMode]:
 			_make("unordered", "Unordered", "Checkpoints can be taken in any order.",
 				"cp_unordered", false, false, true, []),
 			_make_follow(),
+			_make_frenzy(),
 		]
 	return _cache
 
@@ -92,6 +108,39 @@ static func _make_follow() -> RaceMode:
 	m.single_opponent = true
 	return m
 
+## Frenzy: a clock plus an ambient-car goal. Read from the six stock samples (sd/frenzy), whose files do not explain it:
+##  * `RaceType frenzy`, one lap, no opponents, so no AI route either.
+##  * `RaceStartTime` is 6-17 s (120 in one race), where every other mode has 0: the starting clock.
+##  * Each checkpoint's 4th number (`param_d`) is 2-12 (0 only in the 120 s race), always 0 in other modes: the seconds the
+##    checkpoint adds to the clock. The sums fit that (53-70 s of bonus against 8-17 s of start time).
+##  * A `RaceSpecificParams` block: InitialAmbientsPassedGoal / AmbientsGoalIncrement / FinalAmbientsPassedGoal (100 / 75 / 200 / 300 by
+##    difficulty) and InitialPlayerLives (3): an ambient-car goal that grows by the increment, and lives.
+##  * The checkpoints look like a ring (the last one is about one normal gap from the first in 4 of 6 races), so the mode is a closed
+##    loop with no finish checkpoint: the race ends on the ambient goal, not on a finish line. That is a guess.
+## Laps are always 1 and the mode has no lap setting.
+static func _make_frenzy() -> RaceMode:
+	var m := _make("frenzy", "Frenzy", "Ordered checkpoints that each add time to the clock, an ambient-car goal and lives. No opponents. "
+		+ "Read from the sample races: the files do not say what the numbers mean.",
+		"frenzy", true, true, false, [
+			{"name": "start_time", "label": "Start time (s)", "type": "float", "min": 0.0, "max": 3600.0, "step": 1.0},
+			{"name": "initial_ambients_goal", "label": "Ambients to pass (first goal)", "type": "int", "min": 0, "max": 9999, "step": 1},
+			{"name": "ambients_goal_increment", "label": "Goal increment", "type": "int", "min": 0, "max": 9999, "step": 1},
+			{"name": "final_ambients_goal", "label": "Ambients to pass (final goal)", "type": "int", "min": 0, "max": 9999, "step": 1},
+			{"name": "initial_player_lives", "label": "Player lives", "type": "int", "min": 1, "max": 99, "step": 1},
+		])
+	m.no_opponents = true
+	m.has_clock = true
+	m.checkpoint_time_bonus = true
+	m.writes_specific_params = true
+	return m
+
+## True when the Race panel offers a lap count for this mode (circuit, track).
+func has_lap_setting() -> bool:
+	for p in properties:
+		if p["name"] == "laps":
+			return true
+	return false
+
 ## Things in `race` (a RaceData) that do not fit this mode, for the Race panel to show. Nothing is changed or lost:
 ## they are only reported (checkpoints of a mode without any are kept in the project but not exported).
 func issues(race: Object) -> PackedStringArray:
@@ -102,6 +151,15 @@ func issues(race: Object) -> PackedStringArray:
 	var opps: int = race.opponents.size()
 	if single_opponent and opps != 1:
 		out.append("A %s race has exactly one leader car; this one has %d." % [display_name.to_lower(), opps])
+	if no_opponents and opps > 0:
+		out.append("A %s race has no opponents; this one has %d." % [display_name.to_lower(), opps])
+	if not checkpoint_time_bonus:
+		var bonus := 0
+		for c in race.checkpoints:
+			if c.time_bonus != 0.0:
+				bonus += 1
+		if bonus > 0:
+			out.append("%d checkpoint(s) carry a time bonus; it is written as 0 because only frenzy races use it." % bonus)
 	return out
 
 static func by_id(p_id: String) -> RaceMode:
@@ -116,4 +174,5 @@ static func detect(file_race_type: String, laps: int) -> RaceMode:
 		"cp_unordered": return by_id("unordered")
 		"ordered_track": return by_id("track")
 		"follow": return by_id("follow")
+		"frenzy": return by_id("frenzy")
 		_: return by_id("circuit" if laps > 1 else "sprint")

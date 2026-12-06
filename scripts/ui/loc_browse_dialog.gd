@@ -274,6 +274,7 @@ func _guess_mode() -> String:
 		"circuit", "track": return "circuit"
 		"unordered": return "unordered"
 		"follow": return "follow"
+		"frenzy": return "frenzy"
 		_: return "ordered"
 
 static func _slug(s: String) -> String:

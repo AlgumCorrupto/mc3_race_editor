@@ -14,10 +14,18 @@ const SELECTED_LIGHTEN := 0.4 ## how far a selected checkpoint's colour moves to
 var index: int = 0 ## position in the race's checkpoint list (set by RaceMode.checkpoint_style)
 var ordered: bool = true ## RaceMode.ordered of the race this checkpoint belongs to
 var color := Color.WHITE ## base colour of the cylinder, beacon and label (set by subclasses)
+## Seconds this checkpoint adds to the clock (frenzy), shown after its label. Negative: the mode has no time bonus.
+var time_bonus: float = -1.0
 
 ## Text shown above the checkpoint.
 func label() -> String:
-	return str(index)
+	return str(index) + _bonus_suffix()
+
+## "  +4s" in a mode with time bonuses, else nothing. Subclasses add it to their own label.
+func _bonus_suffix() -> String:
+	if time_bonus < 0.0:
+		return ""
+	return "  +%ss" % String.num(time_bonus, 1).trim_suffix(".0")
 
 ## The colour to draw with; lightened when selected.
 func display_color(selected: bool) -> Color:

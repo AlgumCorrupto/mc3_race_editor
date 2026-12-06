@@ -87,6 +87,18 @@ static func load_race(rac_path: String) -> RaceData:
 					race.player_position = Vector3(float(t[1]), float(t[2]), float(t[3]))
 					race.player_direction = Vector3(float(t[4]), float(t[5]), float(t[6]))
 				_layout_once(race, "player")
+			"RaceSpecificParams":
+				# Frenzy's header block: `Key value` lines, kept as text in file order (RaceData.specific_params).
+				if e["has_block"]:
+					for bl in e["block"]:
+						var bt := TextUtil.tokens(str(bl))
+						if bt.is_empty():
+							continue
+						race.specific_params[bt[0]] = str(bl).strip_edges().substr(bt[0].length()).strip_edges()
+					_layout_once(race, "specific")
+				else:
+					race.layout.append("raw:%d" % race.raw_entries.size()) # no block: keep the line as it was
+					race.raw_entries.append(_entry_raw_lines(e))
 			"numCheckpoints":
 				_layout_once(race, "checkpoints")
 			"Checkpoint":
@@ -241,12 +253,17 @@ static func save_race(race: RaceData, rac_path: String) -> bool:
 	return true
 
 static func serialize_race(race: RaceData) -> String:
+	if race.mode().writes_specific_params:
+		race.ensure_specific_slot() # a race that became frenzy in the editor has no block slot yet
 	var out := PackedStringArray()
 	for token in race.layout:
 		if token == "type":
 			out.append("RaceType %s" % race.mode().race_type)
 		elif token == "laps":
 			out.append("NumOfLaps %d " % race.laps)
+		elif token == "specific":
+			if race.mode().writes_specific_params: # frenzy only; the project keeps the block for the other modes
+				out.append_array(race.specific_lines())
 		elif token == "player":
 			out.append("PlayerPosDir %s  %s " % [TextUtil.v3(race.player_position), TextUtil.v3(race.player_direction)])
 		elif token == "checkpoints":
@@ -254,8 +271,9 @@ static func serialize_race(race: RaceData) -> String:
 			var cps: Array = race.checkpoints if race.mode().has_checkpoints else []
 			out.append("numCheckpoints %d " % cps.size())
 			out.append("")
+			var bonus: bool = race.mode().checkpoint_time_bonus # only frenzy has time bonuses; the rest write 0
 			for c in cps:
-				out.append(c.serialize())
+				out.append(c.serialize(bonus))
 		elif token == "opponents":
 			out.append("numOpponents %d " % race.opponents.size())
 			out.append("")

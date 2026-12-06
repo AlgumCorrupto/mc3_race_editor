@@ -9,7 +9,7 @@ func _init() -> void:
 	color = Color(0.95, 0.20, 0.20) # red
 
 func label() -> String:
-	return "F"
+	return "F" + _bonus_suffix()
 
 func create_marker(_display_color: Color, _next: CheckpointData) -> CheckpointMarker:
 	var marker := CameraFacingMarker.new()

@@ -27,6 +27,9 @@ const FOLLOW_PLAYER_POSITION := Vector3.ZERO
 const FOLLOW_PLAYER_DIRECTION := Vector3(0, 0, 1)
 
 var scalars: Dictionary = {} ## key -> raw text after the key
+## The `RaceSpecificParams { ... }` block of the header (key -> raw text after the key, in file order). Only frenzy races have
+## one (RaceMode.writes_specific_params); the project keeps it when the mode changes, the .rac gets it only in frenzy.
+var specific_params: Dictionary = {}
 var checkpoints: Array[CheckpointData] = []
 var opponents: Array[OpponentData] = []
 ## The special opponent "all": its `route` is the AI route shared by every opponent. Each real
@@ -118,6 +121,63 @@ func _set_scalar_float(key: String, v: float) -> void:
 		var at := layout.find("player")
 		layout.insert(at if at != -1 else layout.size(), token)
 
+# ------------------------------------------------------------- frenzy settings
+
+## What a frenzy race gets for a `RaceSpecificParams` key it does not hold yet (the values of the easiest stock race).
+const SPECIFIC_DEFAULTS := {
+	"InitialAmbientsPassedGoal": 5, "AmbientsGoalIncrement": 1,
+	"FinalAmbientsPassedGoal": 100, "InitialPlayerLives": 3,
+}
+
+## `RaceStartTime`: 0 in every mode but frenzy, where it is the starting clock (6-17 s, 120 in one race).
+var start_time: float:
+	get: return _scalar_float("RaceStartTime", 0.0)
+	set(v): _set_scalar_float("RaceStartTime", v)
+
+## Frenzy: how many ambient cars must be passed for the first goal ...
+var initial_ambients_goal: int:
+	get: return _specific_int("InitialAmbientsPassedGoal")
+	set(v): specific_params["InitialAmbientsPassedGoal"] = str(v)
+
+## ... how much the goal grows each time it is reached ...
+var ambients_goal_increment: int:
+	get: return _specific_int("AmbientsGoalIncrement")
+	set(v): specific_params["AmbientsGoalIncrement"] = str(v)
+
+## ... the goal that ends the race (100 easy, 75 / 200 medium, 300 hard in the samples) ...
+var final_ambients_goal: int:
+	get: return _specific_int("FinalAmbientsPassedGoal")
+	set(v): specific_params["FinalAmbientsPassedGoal"] = str(v)
+
+## ... and the player's lives (3 in every sample). The names are the file's; their exact effect is read from them.
+var initial_player_lives: int:
+	get: return _specific_int("InitialPlayerLives")
+	set(v): specific_params["InitialPlayerLives"] = str(v)
+
+func _specific_int(key: String) -> int:
+	var t := TextUtil.tokens(str(specific_params.get(key, "")))
+	return int(t[0]) if not t.is_empty() else int(SPECIFIC_DEFAULTS[key])
+
+## The block as written to the .rac: the keys the race holds in file order, then any standard one it lacks.
+func specific_lines() -> PackedStringArray:
+	var merged: Dictionary = specific_params.duplicate()
+	for k in SPECIFIC_DEFAULTS:
+		if not merged.has(k):
+			merged[k] = str(SPECIFIC_DEFAULTS[k])
+	var out := PackedStringArray(["RaceSpecificParams\t", "{"])
+	for k in merged:
+		out.append("\t%s %s " % [k, str(merged[k])])
+	out.append("}")
+	return out
+
+## Makes sure `layout` has the "specific" token (a race that was not frenzy when opened has no block): in front of the
+## player line, where the samples have it.
+func ensure_specific_slot() -> void:
+	if layout.has("specific"):
+		return
+	var at := layout.find("player")
+	layout.insert(at if at != -1 else layout.size(), "specific")
+
 func display_name() -> String:
 	if file_path != "":
 		return file_path.get_file().get_basename()
@@ -154,6 +214,8 @@ static func create_new(p: Dictionary) -> RaceData:
 	r.laps = int(p.get("laps", 1))
 	r.info.race_type = r.mode().race_type
 	r.info.num_laps = r.laps
+	if r.mode().has_clock:
+		r.start_time = RaceMode.DEFAULT_START_TIME
 	if not r.mode().has_player_start:
 		r.player_position = FOLLOW_PLAYER_POSITION
 		r.player_direction = FOLLOW_PLAYER_DIRECTION
