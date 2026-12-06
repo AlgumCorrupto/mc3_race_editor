@@ -157,6 +157,14 @@ static func load_race(rac_path: String) -> RaceData:
 				_layout_once(race, "shortcuts") # may appear more than once (e.g. balboa)
 			"Shortcut":
 				race.shortcuts.append(ShortcutData.parse(e["block"]))
+			"NumPowerUps":
+				_layout_once(race, "powerups") # paint races: the collectables, `PowerUp` blocks follow
+			"PowerUp":
+				if e["has_block"]:
+					race.power_ups.append(PowerUpData.parse(e["block"]))
+				else:
+					race.layout.append("raw:%d" % race.raw_entries.size()) # not a block: keep the line as it was
+					race.raw_entries.append(_entry_raw_lines(e))
 			_:
 				if key in RaceData.SCALAR_KEYS and not e["has_block"]:
 					race.scalars[key] = e["line"].substr(key.length()).strip_edges()
@@ -255,6 +263,8 @@ static func save_race(race: RaceData, rac_path: String) -> bool:
 static func serialize_race(race: RaceData) -> String:
 	if race.mode().writes_specific_params:
 		race.ensure_specific_slot() # a race that became frenzy in the editor has no block slot yet
+	if race.mode().has_power_ups:
+		race.ensure_power_ups_slot() # same for a race that became paint
 	var out := PackedStringArray()
 	for token in race.layout:
 		if token == "type":
@@ -291,6 +301,10 @@ static func serialize_race(race: RaceData) -> String:
 			out.append("NumShortcut %d " % race.shortcuts.size())
 			for s in race.shortcuts:
 				out.append_array(s.serialize())
+		elif token == "powerups":
+			# `NumPowerUps N`, a blank line, then the blocks: paint only (the project keeps them in the other modes).
+			if race.mode().has_power_ups:
+				out.append_array(PowerUpData.rac_lines(race.power_ups))
 		elif token == "props":
 			# Placed props + the ones the splines generate. A file that had `numBangers 0` keeps it.
 			var all_props := race.all_props()

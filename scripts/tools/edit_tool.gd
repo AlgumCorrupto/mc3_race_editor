@@ -4,6 +4,7 @@ extends EditorTool
 ## selected. Placing things is done with the Checkpoint / Racer / Shortcut / Scripted Events tools.
 ##   Checkpoint  Move (flat circle gizmo, snapped to the bound), Radius (drag inside the cylinder,
 ##               Shift = whole units), Delete. Properties: radius.
+##   Power-up    (a paint race collectable) Move (drag it, snapped to the bound), Delete. Properties: every field of the block (PowerUpEditOptions). Placing them is the Checkpoint tool's Power-up subtool.
 ##   Racer       (player start / opponent) Move (drag the marker, snapped to the bound), Rotate
 ##               (drag to face the cursor, Shift = 15 degree steps), Delete. Properties: car type, heading.
 ##   Route       (AI waypoint / edge) Probability: drag up / down on an edge (Shift = fine) or type it.
@@ -44,9 +45,9 @@ const DELETE_SHORTCUT := &"delete_shortcut" ## shortcut: click a shortcut to del
 const PROP_DEADZONE := 4.0 ## pixels before a press on a prop counts as a drag
 const TRIGGER_END_PX := 16.0 ## how close (control pixels) a press must be to an end of a trigger line to drag that end
 
-enum Kind { NONE, CHECKPOINT, RACER, ROUTE, PROP, PROP_SPLINE, TRIGGER, AMBIENT, TRAIN, SHORTCUT }
+enum Kind { NONE, CHECKPOINT, RACER, ROUTE, PROP, PROP_SPLINE, TRIGGER, AMBIENT, TRAIN, SHORTCUT, POWERUP }
 enum Drag { NONE, MOVE, RADIUS, PROB, MOVE_RACER, ROTATE_RACER, MOVE_PROP, ROTATE_PROP, SPLINE_POINT, MOVE_TRIGGER, MOVE_TRIGGER_END,
-	MOVE_AMBIENT, ROTATE_AMBIENT, AMBIENT_NODE, AMBIENT_SPEED, SHORTCUT_NODE }
+	MOVE_AMBIENT, ROTATE_AMBIENT, AMBIENT_NODE, AMBIENT_SPEED, SHORTCUT_NODE, MOVE_POWERUP }
 
 var _vp: RaceViewport
 var _kind: Kind = Kind.NONE
@@ -62,6 +63,7 @@ var _edge: RouteEdge ## probability: the edge being dragged
 var _p0: float = 0.0 ## probability: value at the press
 var _y0: float = 0.0 ## probability: cursor y at the press
 var _prop: PropData ## prop being moved / rotated
+var _powerup: PowerUpData ## power-up being moved (uses the prop's _prop_press / _prop_dragged dead zone)
 var _prop_press := Vector2.ZERO ## prop move / rotate: cursor position at the press
 var _prop_dragged := false ## prop move / rotate: the cursor left the dead zone
 var _spline_point: PropSplinePoint ## prop spline: control point being dragged
@@ -122,6 +124,8 @@ static func kind_of_selection() -> Kind:
 		return Kind.TRAIN
 	if it is ShortcutData:
 		return Kind.SHORTCUT
+	if it is PowerUpData:
+		return Kind.POWERUP
 	return Kind.NONE
 
 func _sub(sub_id: StringName, name: String, tip: String) -> Dictionary:
@@ -157,6 +161,11 @@ func _refresh_context() -> void:
 				_sub(MOVE, "Move", "Drag a prop to move it (snaps to the bound)."),
 				_sub(ROTATE, "Rotate", "Drag a prop to turn it towards the cursor (Shift: 15 degree steps)."),
 				_sub(DELETE, "Delete", "Click a prop to delete it."),
+			]
+		Kind.POWERUP:
+			list = [
+				_sub(MOVE, "Move", "Drag a power-up to move it (snaps to the bound)."),
+				_sub(DELETE, "Delete", "Click a power-up to delete it (the whole selection if it is selected)."),
 			]
 		Kind.PROP_SPLINE:
 			list = [
@@ -222,6 +231,8 @@ func build_options(c: Control) -> void:
 			_prop_options(c, true)
 		Kind.PROP_SPLINE:
 			_prop_options(c, false)
+		Kind.POWERUP:
+			c.add_child(PowerUpEditOptions.new())
 		Kind.TRIGGER:
 			c.add_child(TriggerEditOptions.new())
 		Kind.AMBIENT:
@@ -237,7 +248,7 @@ func build_options(c: Control) -> void:
 			del_sc.pressed.connect(ShortcutActions.delete_selected)
 			c.add_child(del_sc)
 		_:
-			_stub_label(c, "Select a checkpoint, the player start, an opponent, a trigger line, a controlled ambient, a tram or an AI route edge to edit it.")
+			_stub_label(c, "Select a checkpoint, a power-up, the player start, an opponent, a trigger line, a controlled ambient, a tram or an AI route edge to edit it.")
 
 ## Row 3 for a selected prop (heading ...) or prop spline (prop, spacing, curved ...), plus Snap and Delete.
 func _prop_options(c: Control, props: bool) -> void:
@@ -277,6 +288,8 @@ func key_input(_vp_unused: RaceViewport, ev: InputEventKey) -> bool:
 			return true # selected trams
 		if ShortcutActions.delete_selected():
 			return true # selected shortcuts
+		if PowerUpActions.delete_selected():
+			return true # selected power-ups
 		CheckpointActions.delete_selected()
 		return true
 	return false
@@ -295,6 +308,9 @@ func _is_route_edge(item: Object, _handle: String) -> bool:
 
 func _is_prop(item: Object, _handle: String) -> bool:
 	return item is PropData
+
+func _is_power_up(item: Object, _handle: String) -> bool:
+	return item is PowerUpData
 
 func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 	if _press_subtool(vp, mb):
@@ -347,6 +363,8 @@ func _press_subtool(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 		return _press_prop(vp, mb)
 	if _kind == Kind.PROP_SPLINE:
 		return _press_prop_spline(vp, mb)
+	if _kind == Kind.POWERUP:
+		return _press_power_up(vp, mb)
 	if _kind == Kind.TRIGGER:
 		return _press_trigger(vp, mb)
 	if _kind == Kind.AMBIENT or _kind == Kind.TRAIN:
@@ -452,6 +470,32 @@ func _press_prop(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 		_mode = Drag.ROTATE_PROP
 		_drag = DragEdit.new("Rotate prop")
 		_idx = _drag.track(p, &"yaw")
+	return true
+
+## Power-up (paint races): Move presses on a power-up (it is selected, then dragged), Delete removes the one clicked (the whole
+## selection when it is part of it). Anything else (empty ground, another kind of object) is left to click-to-select.
+func _press_power_up(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
+	var hit := vp.pick_hit(mb.position, _is_power_up)
+	if hit.is_empty():
+		return false
+	var pu: PowerUpData = hit["item"]
+	if subtool == DELETE:
+		var doomed: Array[PowerUpData] = [pu]
+		if Editor.is_selected(pu):
+			doomed = PowerUpActions.selected()
+		PowerUpActions.delete(doomed)
+		return true
+	if subtool != MOVE:
+		return false
+	Editor.select([pu], mb.shift_pressed, mb.ctrl_pressed or mb.meta_pressed)
+	if not Editor.is_selected(pu):
+		return true
+	_powerup = pu
+	_prop_press = mb.position
+	_prop_dragged = false
+	_mode = Drag.MOVE_POWERUP
+	_drag = DragEdit.new("Move power-up")
+	_idx = _drag.track(pu, &"position")
 	return true
 
 ## Prop spline: Edit points drags / inserts / deletes control points, Delete removes the spline clicked.
@@ -832,6 +876,14 @@ func _motion(vp: RaceViewport, mm: InputEventMouseMotion) -> bool:
 			if not gp.is_empty():
 				_drag.apply(_idx, gp["position"])
 			return true
+		Drag.MOVE_POWERUP:
+			if not _prop_dragged and mm.position.distance_to(_prop_press) < PROP_DEADZONE:
+				return true
+			_prop_dragged = true
+			var gpu := vp.pick_placement(mm.position, _powerup.position.y)
+			if not gpu.is_empty():
+				_drag.apply(_idx, gpu["position"])
+			return true
 		Drag.ROTATE_PROP:
 			if not _prop_dragged and mm.position.distance_to(_prop_press) < PROP_DEADZONE:
 				return true
@@ -985,6 +1037,7 @@ func _release() -> bool:
 	_racer = null
 	_edge = null
 	_prop = null
+	_powerup = null
 	_spline_point = null
 	_trigger = null
 	_ambient = null
@@ -1003,6 +1056,7 @@ func _cancel_drag() -> void:
 	_racer = null
 	_edge = null
 	_prop = null
+	_powerup = null
 	_spline_point = null
 	_trigger = null
 	_ambient = null

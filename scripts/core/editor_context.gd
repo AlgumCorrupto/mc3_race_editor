@@ -480,6 +480,9 @@ func _race_contains(item: Object) -> bool:
 	if _contains_identity(race.shortcuts, item):
 		return true
 
+	if _contains_identity(race.power_ups, item):
+		return true
+
 	if _contains_identity(race.props, item):
 		return true
 

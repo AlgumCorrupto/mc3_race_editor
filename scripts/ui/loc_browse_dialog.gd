@@ -275,6 +275,7 @@ func _guess_mode() -> String:
 		"unordered": return "unordered"
 		"follow": return "follow"
 		"frenzy": return "frenzy"
+		"paint": return "paint"
 		_: return "ordered"
 
 static func _slug(s: String) -> String:

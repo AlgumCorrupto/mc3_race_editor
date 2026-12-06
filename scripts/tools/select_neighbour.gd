@@ -21,6 +21,8 @@ static var _race: RaceData
 static func candidates(race: RaceData) -> Array:
 	var out: Array = [race]
 	out.append_array(race.checkpoints)
+	if race.mode().has_power_ups:
+		out.append_array(race.power_ups)
 	out.append_array(race.opponents)
 	for t in race.triggers:
 		if t.kind == TriggerData.Kind.LINE:

@@ -64,6 +64,23 @@ editor does with it. The files give names and numbers, not explanations, so what
 * `tests/frenzy_test.gd` checks the mode, the header block, the bonuses, the export in other modes and the round trip (also of every
   `RaceType frenzy` file under a folder).
 
+## Paint races (mode "Paint", `RaceType paint`)
+A paint race is a turf war: capture checkpoints, collect power-ups. What the 19 sample races (`sd/paint/{easy,med,hard}/*.rac`) show, and what the
+editor does with it. The files give names and numbers, not explanations, so what each thing *does* is read from the pattern:
+* **Capture checkpoints, any order, no finish.** 6-21 checkpoints (`Type Normal`, no time bonus) spread over the whole map (median 280 units between
+  neighbours). The mode is unordered, has no finish and no laps; every checkpoint looks like any other (none is drawn as START) and no line links
+  one to the next. "The team with the most checkpoints wins" is game logic: the files have no team, owner or score field.
+* **Seven opponents without an AI route**, always `vp_jetta_03`, so there is nothing for the Shortcut tool to build.
+* **Power-ups.** `NumPowerUps N` + one `PowerUp { }` block each (63-199 per race), `RaceData.power_ups` / `PowerUpData`: position, radius (5), height (4),
+  `SpawnInterval` (3, read as the respawn time), and the list of types it can give (all 15 in 94 % of the blocks; a few give only Nitro, Missile, Guns
+  or Quad; `NumPowerUpTypes 0` has no list). They sit in short rows of about 12 units. Other modes never write them: the project keeps the ones a race
+  holds, the Race panel says so. The block round-trips byte for byte on all 2,186 sample blocks.
+* **Tools.** The Checkpoint tool gets a **Power-up** subtool (only in paint): click to place one; with *Count* above 1 a row goes in and holding the button
+  and dragging aims it (Shift = 15 degree steps); the options row sets count, spacing, radius, respawn time and the types. The Edit tool edits a selected
+  power-up: Move, Delete, and every field of its block (position, both radii, height, respawn time, pickup type, reset on lap, mystery, disable in AI game, types). They are listed in the outliner and drawn as a purple beam (opaque base, transparent top: `resources/shaders/power_up_cylinder.gdshader`) with `hud_powerup.obj` standing still in it (`StationaryMarker`, a marker that never turns). Paint checkpoints are white with no model inside (`PaintCheckpointStyle`).
+* The `...n` sample variants are alternate layouts of the same map, not night races (every paint race is `Time midnight`).
+* `tests/paint_test.gd` checks the mode, the section, the block shapes, the project file and (with a folder) every `RaceType paint` file.
+
 ## AI route: ONE route per race
 The race has a single AI route (`RaceData.shared_opponent.route`); every opponent is written with it. There are no per-opponent routes,
 overrides or ramifications any more (`RouteMerge.split` keeps the fullest route of an imported race; old projects drop theirs on load).

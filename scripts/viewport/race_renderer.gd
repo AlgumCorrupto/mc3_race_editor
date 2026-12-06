@@ -26,6 +26,11 @@ const COL_SHORTCUT := Color(0.9, 0.3, 1.0) ## base purple (route edges that foll
 const COL_OPP := Color(1.0, 0.3, 0.3)
 const COL_PROP := Color(0.35, 0.8, 1.0)
 const COL_SPLINE := Color(0.3, 1.0, 0.7)
+const COL_POWERUP := Color(0.65, 0.25, 1.0) ## paint races: the power-up collectables (purple)
+const POWERUP_MODEL := "res://resources/models/hud_powerup.obj" ## the model standing still inside a power-up (StationaryMarker)
+const PU_MARKER_SIZE := 0.8 ## longest side of that model, in power-up radii
+const PU_MARKER_HEIGHT := 0.55 ## height of its centre above the base, as a fraction of the power-up's height
+const PU_SELECTED_LIGHTEN := 0.4 ## how far a selected power-up's colour moves towards white
 const COL_AMBIENT := MonokaiTheme.MAGENTA ## controlled ambients (traffic vehicle + its path)
 const COL_TRAIN := Color(1.0, 0.7, 0.3) ## controlled trams
 ## Half sizes of the placeholder box shown for a prop whose pack has no geometry (or is not found).
@@ -46,6 +51,9 @@ var _fill_mat: StandardMaterial3D
 var _cp_mat: ShaderMaterial ## checkpoint beams (resources/shaders/checkpoint_cylinder.gdshader)
 var _cp_shader: Shader
 var _cp_shader_no_depth: Shader ## same code with depth_test_disabled (Settings.gizmo_depth_test off)
+var _pu_mat: ShaderMaterial ## power-up beams (resources/shaders/power_up_cylinder.gdshader)
+var _pu_shader: Shader
+var _pu_shader_no_depth: Shader
 var _beacon_mat: ShaderMaterial ## far-away beacons (resources/shaders/checkpoint_beacon.gdshader)
 var _beacon_shader: Shader
 var _beacon_shader_no_depth: Shader
@@ -77,6 +85,9 @@ func _ready() -> void:
 	_cp_shader = load("res://resources/shaders/checkpoint_cylinder.gdshader")
 	_cp_shader_no_depth = _no_depth_variant(_cp_shader)
 	_cp_mat = ShaderMaterial.new()
+	_pu_shader = load("res://resources/shaders/power_up_cylinder.gdshader")
+	_pu_shader_no_depth = _no_depth_variant(_pu_shader)
+	_pu_mat = ShaderMaterial.new()
 	_beacon_shader = load("res://resources/shaders/checkpoint_beacon.gdshader")
 	_beacon_shader_no_depth = _no_depth_variant(_beacon_shader)
 	_beacon_mat = ShaderMaterial.new()
@@ -155,6 +166,9 @@ func _rebuild_now() -> void:
 	var cp_shader := _cp_shader if Settings.gizmo_depth_test else _cp_shader_no_depth
 	if _cp_mat.shader != cp_shader:
 		_cp_mat.shader = cp_shader
+	var pu_shader := _pu_shader if Settings.gizmo_depth_test else _pu_shader_no_depth
+	if _pu_mat.shader != pu_shader:
+		_pu_mat.shader = pu_shader
 	var beacon_shader := _beacon_shader if Settings.gizmo_depth_test else _beacon_shader_no_depth
 	if _beacon_mat.shader != beacon_shader:
 		_beacon_mat.shader = beacon_shader
@@ -222,7 +236,7 @@ func _rebuild_now() -> void:
 		if show_move_gizmo and not Editor.selection.is_empty() and Editor.selection[0] == cp:
 			GizmoDraw.disc_faces(fill_pos, fill_col, cp.position + Vector3.UP * 0.6, r, Color(0.85, 0.92, 1.0, 0.55))
 			_move_handle(cp, r)
-		if nxt != null:
+		if nxt != null and mode.checkpoint_links: # paint: capture points, no route from one to the next
 			_line(lines, cp.position + Vector3.UP * 2, nxt.position + Vector3.UP * 2, Color(1, 1, 1, 0.5))
 	if not beacon_pos.is_empty():
 		var barr := []
@@ -285,6 +299,29 @@ func _rebuild_now() -> void:
 		_prop_gizmo(lines, p)
 	for sp in race.prop_splines:
 		_spline_gizmo(lines, sp)
+
+	# Paint races: the power-up collectables. A purple beam (opaque base, transparent top) with the power-up model standing still in it
+	if mode.has_power_ups:
+		var pu_pos := PackedVector3Array()
+		var pu_col := PackedColorArray()
+		var pu_uv := PackedVector2Array()
+		var pu_uv2 := PackedVector2Array()
+		for pu in race.power_ups:
+			_power_up(pu, pu_pos, pu_col, pu_uv, pu_uv2)
+		if not pu_pos.is_empty():
+			var parrays := []
+			parrays.resize(Mesh.ARRAY_MAX)
+			parrays[Mesh.ARRAY_VERTEX] = pu_pos
+			parrays[Mesh.ARRAY_COLOR] = pu_col
+			parrays[Mesh.ARRAY_TEX_UV] = pu_uv
+			parrays[Mesh.ARRAY_TEX_UV2] = pu_uv2
+			var pu_mesh := ArrayMesh.new()
+			pu_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parrays)
+			var pu_mi := MeshInstance3D.new()
+			pu_mi.mesh = pu_mesh
+			pu_mi.material_override = _pu_mat
+			pu_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(pu_mi)
 
 	# Controlled ambients: the vehicle and the path it drives
 	for a in race.ambients:
@@ -680,6 +717,18 @@ func _prop_gizmo(lines: ImmediateMesh, p: PropData) -> void:
 	var size := box.size.max(Vector3.ONE * 0.5)
 	_proxy(p, p.position + b * box.get_center(), size, b)
 
+## One power-up: its beam (a cylinder of its radius and height, added to the arrays the caller turns into ONE mesh), the model
+## standing still inside it and a click target. Purple, lightened when selected.
+func _power_up(pu: PowerUpData, pos: PackedVector3Array, col: PackedColorArray, uv: PackedVector2Array, uv2: PackedVector2Array) -> void:
+	var c := COL_POWERUP.lerp(Color.WHITE, PU_SELECTED_LIGHTEN) if Editor.is_selected(pu) else COL_POWERUP
+	var r := maxf(pu.radius, 0.5)
+	var h := maxf(pu.height, 1.0)
+	GizmoDraw.beam_faces(pos, col, uv, uv2, pu.position, r, h, Color(c, 1.0), 24)
+	var marker := StationaryMarker.new()
+	marker.configure(POWERUP_MODEL, c)
+	_place_marker(marker, pu, pu.position + Vector3.UP * h * PU_MARKER_HEIGHT, r * PU_MARKER_SIZE)
+	_sphere_proxy(pu, pu.position + Vector3.UP * h * 0.5, maxf(r * 0.6, 2.0))
+
 ## A prop spline: its path, its control points and the props along it (one MultiMesh per spline).
 func _spline_gizmo(lines: ImmediateMesh, sp: PropSplineData) -> void:
 	var c := _col(sp, COL_SPLINE)
@@ -895,13 +944,18 @@ func _checkpoint_label(pos: Vector3, text: String, c: Color) -> void:
 ## The model inside a checkpoint: sized by the ring radius, floating above the checkpoint's base.
 ## Its behaviour (point to next, random rotation, face the camera, ...) lives in the CheckpointMarker.
 func _checkpoint_marker(marker: CheckpointMarker, cp: CheckpointData, r: float) -> void:
-	marker.size = r * CP_MARKER_SIZE
-	marker.position = cp.position + Vector3.UP * r * CP_MARKER_HEIGHT
+	_place_marker(marker, cp, cp.position + Vector3.UP * r * CP_MARKER_HEIGHT, r * CP_MARKER_SIZE)
+
+## Puts `marker` (the model inside a checkpoint or a power-up) at `pos`, `size` world units long, reusing the one already in the
+## scene for `item` when it is the same kind for the same model.
+func _place_marker(marker: CheckpointMarker, item: Object, pos: Vector3, size: float) -> void:
+	marker.size = size
+	marker.position = pos
 	# The style makes a fresh marker on every rebuild. Keep the one already in the scene when it is the same kind of marker for
 	# the same model, so its spin / roll goes on (a drag redraws the view on every mouse move and would restart it each time).
 	var key := "%s|%s" % [(marker.get_script() as Script).resource_path, marker.mesh_path]
-	var entry: Dictionary = _marker_cache.get(cp, {})
-	_marker_seen[cp] = true
+	var entry: Dictionary = _marker_cache.get(item, {})
+	_marker_seen[item] = true
 	if not entry.is_empty() and entry["key"] == key:
 		var old: CheckpointMarker = entry["node"]
 		if old is PointToNextMarker and marker is PointToNextMarker:
@@ -912,7 +966,7 @@ func _checkpoint_marker(marker: CheckpointMarker, cp: CheckpointData, r: float) 
 	if not entry.is_empty():
 		(entry["node"] as Node).queue_free()
 	_marker_layer.add_child(marker)
-	_marker_cache[cp] = {"node": marker, "key": key}
+	_marker_cache[item] = {"node": marker, "key": key}
 
 func _label(pos: Vector3, text: String, c: Color) -> void:
 	var l := Label3D.new()

@@ -6,6 +6,7 @@ static func position_of(item: Object) -> Variant:
 	if item is CheckpointData: return item.position
 	if item is OpponentData: return item.position
 	if item is PropData: return item.position
+	if item is PowerUpData: return item.position
 	if item is PropSplineData and not item.points.is_empty(): return item.points[0].position
 	if item is ControlledTrain: return item.position
 	if item is ControlledAmbient: return item.position
@@ -30,6 +31,7 @@ static func label_of(item: Object) -> String:
 	if item is CheckpointData: return "Checkpoint %d" % Editor.race.checkpoints.find(item)
 	if item is OpponentData: return "Opponent %d (%s)" % [Editor.race.opponents.find(item), item.car_type]
 	if item is PropData: return "Prop %d (%s)" % [Editor.race.props.find(item), item.type_name]
+	if item is PowerUpData: return "Power-up %d (%s)" % [Editor.race.power_ups.find(item), item.types_summary()]
 	if item is PropSplineData: return "Prop spline %d (%s, %d points)" % [Editor.race.prop_splines.find(item), item.type_name, item.points.size()]
 	if item is ControlledTrain: return "Tram %d (speed %.1f)" % [Editor.race.trains.find(item), item.speed]
 	if item is ControlledAmbient: return "Ambient %d (%s, %d nodes)" % [Editor.race.ambients.find(item), item.vehicle, item.nodes.size()]

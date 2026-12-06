@@ -29,6 +29,13 @@ var has_clock: bool = false
 var checkpoint_time_bonus: bool = false
 ## Frenzy: the header holds a `RaceSpecificParams` block (RaceData.specific_params); other modes never write it.
 var writes_specific_params: bool = false
+## Paint: the race has power-up collectables (RaceData.power_ups: `NumPowerUps` + one `PowerUp` block each). Other modes never
+## write them; the project keeps the ones a race holds when its mode changes.
+var has_power_ups: bool = false
+## Paint: every checkpoint is a capture point like any other: white, no model inside, none drawn as the START one (PaintCheckpointStyle).
+var uniform_checkpoints: bool = false
+## False in paint: there is no route to follow, so no line is drawn from each checkpoint to the next.
+var checkpoint_links: bool = true
 var properties: Array[Dictionary] = []
 
 ## Time bonus a new frenzy checkpoint gets when there is no neighbour to copy it from (the samples run 2-12, mostly 3-5).
@@ -40,6 +47,8 @@ enum CheckpointRole { START, MIDDLE, FINISH }
 
 ## Role of checkpoint `index` of `count` in this mode (future modes override the rules here).
 func checkpoint_role(index: int, count: int) -> CheckpointRole:
+	if uniform_checkpoints:
+		return CheckpointRole.MIDDLE
 	if index == 0:
 		return CheckpointRole.START
 	if finish_marker and index == count - 1:
@@ -50,10 +59,13 @@ func checkpoint_role(index: int, count: int) -> CheckpointRole:
 ## style comes from its role; it also knows whether this mode is ordered.
 func checkpoint_style(index: int, count: int, cp: CheckpointData = null) -> CheckpointStyle:
 	var style: CheckpointStyle
-	match checkpoint_role(index, count):
-		CheckpointRole.START: style = StartCheckpointStyle.new()
-		CheckpointRole.FINISH: style = FinishCheckpointStyle.new()
-		_: style = MiddleCheckpointStyle.new()
+	if uniform_checkpoints: # paint: white capture points with no model inside
+		style = PaintCheckpointStyle.new()
+	else:
+		match checkpoint_role(index, count):
+			CheckpointRole.START: style = StartCheckpointStyle.new()
+			CheckpointRole.FINISH: style = FinishCheckpointStyle.new()
+			_: style = MiddleCheckpointStyle.new()
 	style.index = index
 	style.ordered = ordered
 	if checkpoint_time_bonus and cp != null:
@@ -77,6 +89,7 @@ static func all() -> Array[RaceMode]:
 				"cp_unordered", false, false, true, []),
 			_make_follow(),
 			_make_frenzy(),
+			_make_paint(),
 		]
 	return _cache
 
@@ -134,6 +147,25 @@ static func _make_frenzy() -> RaceMode:
 	m.writes_specific_params = true
 	return m
 
+## Paint: a turf war. Read from the 19 stock samples (sd/paint/{easy,med,hard}/*.rac); the files give names and numbers, not
+## explanations, so what each thing *does* is read from the pattern and marked as such:
+##  * `RaceType paint`, one lap, `RaceStartTime` 0, always 7 opponents (`vp_jetta_03`) with an empty AI route (no waypoints, no
+##    personality, no rubber band), so the editor does not build one for them.
+##  * 6-21 checkpoints, all `Type Normal` with the same numbers as any other mode (no time bonus). They are spread over the whole
+##    map (a median of 280 units between neighbours; the first and last are far apart), so the mode is unordered like the
+##    "any order" races, with no finish checkpoint. Read as the capture points of the turf war: the team that holds the most wins.
+##    That scoring is game logic: the files have no team, owner or score field anywhere.
+##  * 63-199 `PowerUp` blocks (RaceData.power_ups, see PowerUpData), the collectables the player drives through, in short rows.
+## The `...n` variants of the samples are alternate layouts of the same map (another start and checkpoint set), not night races.
+static func _make_paint() -> RaceMode:
+	var m := _make("paint", "Paint", "Turf war: capture the checkpoints (any order, no finish) and collect power-ups; the team holding the most "
+		+ "checkpoints wins. Read from the sample races: the files do not say how the scoring works.",
+		"paint", false, false, false, [])
+	m.has_power_ups = true
+	m.uniform_checkpoints = true
+	m.checkpoint_links = false
+	return m
+
 ## True when the Race panel offers a lap count for this mode (circuit, track).
 func has_lap_setting() -> bool:
 	for p in properties:
@@ -153,6 +185,9 @@ func issues(race: Object) -> PackedStringArray:
 		out.append("A %s race has exactly one leader car; this one has %d." % [display_name.to_lower(), opps])
 	if no_opponents and opps > 0:
 		out.append("A %s race has no opponents; this one has %d." % [display_name.to_lower(), opps])
+	var pus: int = race.power_ups.size()
+	if not has_power_ups and pus > 0:
+		out.append("%d power-up(s) are kept in the project but not written to the .rac: only paint races have them." % pus)
 	if not checkpoint_time_bonus:
 		var bonus := 0
 		for c in race.checkpoints:
@@ -175,4 +210,5 @@ static func detect(file_race_type: String, laps: int) -> RaceMode:
 		"ordered_track": return by_id("track")
 		"follow": return by_id("follow")
 		"frenzy": return by_id("frenzy")
+		"paint": return by_id("paint")
 		_: return by_id("circuit" if laps > 1 else "sprint")

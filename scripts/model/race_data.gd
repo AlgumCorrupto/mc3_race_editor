@@ -39,6 +39,9 @@ var shared_opponent := _make_shared()
 var timer_triggers: Array[TriggerData] = []
 var triggers: Array[TriggerData] = []
 var shortcuts: Array[ShortcutData] = []
+## Paint races: the power-up collectables (`NumPowerUps N` + one `PowerUp` block each). Only paint writes them to the .rac
+## (RaceMode.has_power_ups); the project keeps the ones a race holds when its mode changes.
+var power_ups: Array[PowerUpData] = []
 ## Race props (flares, bulldozers, ramps, barriers ...): the "bangers" of the .rac (`numBangers N` + one line each).
 ## Read from the .rac, saved in the project and written back to the .rac.
 var props: Array[PropData] = []
@@ -59,7 +62,7 @@ var trains_in_file := false
 ## cutscenes, trains, ...). Preserved verbatim so saving never loses data.
 var raw_entries: Array[PackedStringArray] = []
 ## Order of sections in the file: "type", "laps", "scalar:<Key>", "player",
-## "checkpoints", "opponents", "timer_triggers", "triggers", "shortcuts", "props", "ambients", "trains", "raw:<i>"
+## "checkpoints", "opponents", "timer_triggers", "triggers", "shortcuts", "powerups", "props", "ambients", "trains", "raw:<i>"
 var layout: PackedStringArray = []
 
 static func _make_shared() -> OpponentData:
@@ -120,6 +123,16 @@ func _set_scalar_float(key: String, v: float) -> void:
 	if not layout.has(token): # a race whose header lacked the line: write it in front of the player line
 		var at := layout.find("player")
 		layout.insert(at if at != -1 else layout.size(), token)
+
+# ------------------------------------------------------------- paint power-ups
+
+## Makes sure `layout` has the "powerups" token (a race that was not paint when opened has no `NumPowerUps` line): right after
+## the shortcuts, where the paint samples have it (NumShortcut, NumPowerUps, numSounds).
+func ensure_power_ups_slot() -> void:
+	if layout.has("powerups"):
+		return
+	var at := layout.find("shortcuts")
+	layout.insert(at + 1 if at != -1 else layout.size(), "powerups")
 
 # ------------------------------------------------------------- frenzy settings
 
@@ -236,7 +249,7 @@ static func create_default() -> RaceData:
 			"CountDownLength", "FinishedLength", "CameraTransition", "FollowMaxDistance",
 			"FollowCountdown"]:
 		r.layout.append("scalar:" + k)
-	r.layout.append_array(["player", "checkpoints", "opponents", "timer_triggers", "triggers", "shortcuts", "props"])
+	r.layout.append_array(["player", "checkpoints", "opponents", "timer_triggers", "triggers", "shortcuts", "powerups", "props"])
 	r.ensure_ambients_slot()
 	r.ensure_trains_slot()
 	return r

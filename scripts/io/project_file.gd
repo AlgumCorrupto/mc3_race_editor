@@ -81,6 +81,7 @@ static func to_dict(race: RaceData) -> Dictionary:
 		"timer_triggers": race.timer_triggers.map(_trigger_to_dict),
 		"triggers": race.triggers.map(_trigger_to_dict),
 		"shortcuts": race.shortcuts.map(_shortcut_to_dict),
+		"power_ups": race.power_ups.map(_power_up_to_dict),
 		"props": race.props.map(_prop_to_dict),
 		"props_in_file": race.props_in_file,
 		"prop_splines": race.prop_splines.map(_prop_spline_to_dict),
@@ -103,6 +104,31 @@ static func _checkpoint_to_dict(c: CheckpointData) -> Dictionary:
 	if c.raw_line != "":
 		d["raw_line"] = c.raw_line
 	return d
+
+static func _power_up_to_dict(p: PowerUpData) -> Dictionary:
+	return {
+		"id": p.uid, "pos": _v3(p.position), "radius": _r(p.radius), "radius_b": _r(p.radius_b), "height": _r(p.height),
+		"pickup_type": p.pickup_type, "reset_on_lap": p.reset_on_lap, "mystery": p.mystery,
+		"disable_in_ai": p.disable_in_ai_game, "spawn_interval": _r(p.spawn_interval),
+		"types": Array(p.types), "extra": Array(p.extra_lines),
+	}
+
+static func _power_up_from_dict(pd: Dictionary) -> PowerUpData:
+	var p := PowerUpData.new()
+	p.uid = str(pd.get("id", IdUtil.make("pu")))
+	p.position = _vec(pd.get("pos"))
+	p.radius = float(pd.get("radius", PowerUpData.DEFAULT_RADIUS))
+	p.radius_b = float(pd.get("radius_b", p.radius))
+	p.height = float(pd.get("height", PowerUpData.DEFAULT_HEIGHT))
+	p.pickup_type = str(pd.get("pickup_type", p.pickup_type))
+	p.reset_on_lap = int(pd.get("reset_on_lap", 1))
+	p.mystery = int(pd.get("mystery", 0))
+	p.disable_in_ai_game = int(pd.get("disable_in_ai", 0))
+	p.spawn_interval = float(pd.get("spawn_interval", PowerUpData.DEFAULT_SPAWN_INTERVAL))
+	if pd.has("types"):
+		p.types = PackedStringArray(_strings(pd["types"]))
+	p.extra_lines = PackedStringArray(_strings(pd.get("extra")))
+	return p
 
 static func _prop_to_dict(p: PropData) -> Dictionary:
 	var d := {
@@ -422,6 +448,9 @@ static func from_dict(d: Dictionary) -> RaceData:
 			n.rest = str(nd.get("rest", n.rest))
 			s.nodes.append(n)
 		race.shortcuts.append(s)
+
+	for pud in d.get("power_ups", []):
+		race.power_ups.append(_power_up_from_dict(pud))
 
 	for pd in d.get("props", []):
 		var pr := PropData.new()

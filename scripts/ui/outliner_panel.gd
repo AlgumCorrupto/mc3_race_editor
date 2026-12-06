@@ -38,6 +38,8 @@ func _rebuild() -> void:
 		_group(root, "Player start", [r])
 	if mode.has_checkpoints:
 		_group(root, "Checkpoints", r.checkpoints)
+	if mode.has_power_ups:
+		_group(root, "Power-ups", r.power_ups)
 	_group(root, "Opponents", r.opponents)
 	_group(root, "Trigger lines", r.triggers)
 	_group(root, "Timer triggers", r.timer_triggers)
