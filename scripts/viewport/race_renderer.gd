@@ -24,6 +24,7 @@ const TRIGGER_HEIGHT := 4.0 ## height of the plane drawn for a trigger line
 const VEHICLE_VISIBLE_M := 900.0 ## ambient vehicle meshes further than this from the camera are skipped
 const COL_SHORTCUT := Color(0.9, 0.3, 1.0) ## base purple (route edges that follow a shortcut); each shortcut draws its own shade
 const COL_OPP := Color(1.0, 0.3, 0.3)
+const COL_COP := Color(0.25, 0.45, 1.0) ## police cars (OpponentData.is_cop)
 const COL_PROP := Color(0.35, 0.8, 1.0)
 const COL_SPLINE := Color(0.3, 1.0, 0.7)
 const COL_POWERUP := Color(0.65, 0.25, 1.0) ## paint races: the power-up collectables (purple)
@@ -286,7 +287,7 @@ func _rebuild_now() -> void:
 		_label(race.player_position + Vector3(0, 4, 0), "START", sc)
 		_car_proxy(race, race.player_position, race.player_direction)
 	for o in race.opponents:
-		var oc := _col(o, COL_OPP)
+		var oc := _col(o, COL_COP if o.is_cop else COL_OPP)
 		_car(o.position, o.direction, oc)
 		_car_proxy(o, o.position, o.direction)
 		if mode.single_opponent:

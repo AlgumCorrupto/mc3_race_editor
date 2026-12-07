@@ -11,13 +11,17 @@ extends EditorTool
 ##         Esc cancels the shortcut being drawn, Backspace / Del removes its last point.
 ##   End   like New, but a click never finishes the shortcut (an intersection under the cursor is just ground): press
 ##         Enter to finish it as the END shortcut (destination -1). Its last spline is the path to the route's end waypoint.
+##   Connect click an intersection (it must already be on the AI route, unless the route is empty), then click another one:
+##          puts a waypoint on both roads (existing ones are reused) and joins them with an AI route edge, WITHOUT drawing
+##          a shortcut. If a shortcut already runs between the two roads the edge follows it (RouteActions.connect_waypoints).
+##          Like the shortcut subtools it cannot make a disjoint connection: the route stays one connected path.
 ## While drawing, the draft lives in this tool, not in the race: nothing is written until the
 ## shortcut is finished, and then it is ONE undo step (ShortcutActions.add).
 ## Moving a node, adding / deleting a node and deleting a shortcut live in the Edit tool (key 2, with a shortcut selected).
 ##
-## This tool only makes the GEOMETRY of a shortcut; it never touches the AI route. The AI uses a shortcut
-## when an AI route edge between waypoints on its source and destination roads follows it (RouteActions.connect_waypoints;
-## ShortcutActions.add also switches existing plain edges between those roads over to it).
+## New / Start / End only make the GEOMETRY of a shortcut (ShortcutActions.add); Connect is the subtool that wires the AI route.
+## The AI uses a shortcut when an AI route edge between waypoints on its source and destination roads follows it
+## (RouteActions.connect_waypoints; ShortcutActions.add also switches existing plain edges between those roads over to it).
 ##
 ## "Intersection" = a road of the traffic network (<city>_city.aib) of type street / freeway
 ## intersection (untick "Intersections only" to start / end on any road). Without the traffic
@@ -26,6 +30,7 @@ extends EditorTool
 const NEW := &"new"
 const START := &"start"
 const END := &"end"
+const CONNECT := &"connect"
 const PICK_PX := 24.0 ## how close (control pixels) the cursor must be to an intersection to pick it
 const COL_DRAFT := Color(1.0, 0.45, 1.0)
 const COL_MARK := Color(0.9, 0.55, 1.0, 0.55) ## every intersection that can be picked
@@ -56,6 +61,7 @@ func _init() -> void:
 		{"id": NEW, "name": "New", "hint": "Click an intersection to start a shortcut, click to add points, click another intersection to finish it. Esc cancels, Backspace removes the last point."},
 		{"id": START, "name": "Start", "hint": "Draw the start shortcut: click along the road from the opponent's grid slot, then click the route's first intersection to finish it. Select an opponent first to use its slot."},
 		{"id": END, "name": "End", "hint": "Draw the end shortcut: click an intersection already on the route to start, click the ground to add points (clicking an intersection does not finish it), press Enter to finish: its last spline is the path to the route's end. Esc cancels, Backspace removes the last point."},
+		{"id": CONNECT, "name": "Connect", "hint": "Connect two intersections on the AI route without a shortcut: click an intersection already on the route, then click another one. Both get a waypoint and an edge joins them (it follows a shortcut if one runs between them). Esc cancels."},
 	]
 	subtool = NEW
 	Editor.race_replaced.connect(_cancel)
@@ -118,11 +124,13 @@ func key_input(_vp_unused: RaceViewport, ev: InputEventKey) -> bool:
 		return false
 	if ev.keycode == KEY_ESCAPE:
 		_cancel()
-		Editor.notify("Shortcut cancelled.")
+		Editor.notify("Connection cancelled." if subtool == CONNECT else "Shortcut cancelled.")
 		return true
 	if ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER:
 		if subtool == END:
 			_finish_end()
+		elif subtool == CONNECT:
+			Editor.notify("Click another intersection to finish the connection.")
 		else:
 			Editor.notify("Enter only finishes a shortcut in the End subtool. Click an intersection to finish this one.")
 		return true
@@ -151,7 +159,55 @@ func _motion(vp: RaceViewport, mm: InputEventMouseMotion) -> bool:
 
 ## Returns true when the click was used (otherwise the viewport does its normal click-to-select).
 func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
+	if subtool == CONNECT:
+		return _press_connect(vp, mb)
 	return _press_new(vp, mb)
+
+## Connect: first click picks the road the edge leaves, second click the road it arrives at.
+func _press_connect(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
+	var hit := _nearest(vp, mb.position)
+	if hit.is_empty():
+		return not _pts.is_empty() # not on an intersection: swallow it while a connection is pending, else normal click-to-select
+	var id := int(hit["id"])
+	if _pts.is_empty():
+		var why := _connect_start_problem(id)
+		if why != "":
+			Editor.notify(why)
+			return true
+		_src_id = id
+		_pts.append(hit["position"])
+		_cursor = hit["position"]
+		_drawing_changed()
+		return true
+	if id == _src_id:
+		Editor.notify("The connection starts on this intersection: click another one to connect it, Esc cancels.")
+		return true
+	_finish_connect(id)
+	return true
+
+## Why a connection cannot leave road `road_id` ("" = it can): once the route has waypoints, it has to leave one that is on it.
+func _connect_start_problem(road_id: int) -> String:
+	var opp := Editor.active_route_opponent()
+	if RouteView.waypoints(opp).is_empty() or RouteView.waypoint_on_road(opp, road_id) != null:
+		return ""
+	return "Start on an intersection that is already on the AI route (a waypoint sits there): the route is one connected path. The first connection of a route can start anywhere."
+
+## Second click: waypoints on both roads (existing ones reused) and an edge between them. ONE undo step.
+func _finish_connect(dst_id: int) -> void:
+	var src := _src_id
+	_reset()
+	var opp := Editor.active_route_opponent()
+	Editor.history.begin_group("Connect intersections")
+	var from_wp := RouteActions.add_waypoint(opp, src)
+	var to_wp := RouteActions.add_waypoint(opp, dst_id)
+	var edges_before := RouteView.edges(opp).size()
+	var edge := RouteActions.connect_waypoints(opp, from_wp, to_wp)
+	Editor.history.end_group()
+	Editor.select([edge])
+	if RouteView.edges(opp).size() == edges_before:
+		Editor.notify("Road %d is already connected to road %d." % [src, dst_id])
+	else:
+		Editor.notify("Connected road %d -> road %d on the AI route." % [src, dst_id])
 
 func _press_new(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 	var hit := _nearest(vp, mb.position)
@@ -242,6 +298,11 @@ func _drawing_changed() -> void:
 	var from_txt := "the grid" if _src_id < 0 else "road %d" % _src_id
 	if subtool == END:
 		Editor.notify("End shortcut from %s, %d point(s): click the ground to add points, press Enter to finish (Esc cancels, Backspace removes the last point)." % [from_txt, _pts.size()])
+		Editor.race.touch()
+		_update_live()
+		return
+	if subtool == CONNECT:
+		Editor.notify("Connecting from road %d: click another intersection to connect it (Esc cancels)." % _src_id)
 		Editor.race.touch()
 		_update_live()
 		return

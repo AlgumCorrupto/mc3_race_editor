@@ -7,7 +7,8 @@ extends HBoxContainer
 ##    prop / spacing / curved / ... of the selected splines) so a fresh prop or spline can be tweaked at once.
 
 var _tool: PropTool
-var _type: OptionButton
+var _type: Button ## opens the prop browser; shows the chosen type
+var _browser: PropBrowserDialog
 var _types: Array[PropTypeFile] = []
 var _dialog: FileDialog
 
@@ -22,11 +23,16 @@ func _ready() -> void:
 
 	if places:
 		add_child(_label("Type"))
-		_type = OptionButton.new()
+		_type = Button.new()
 		_type.custom_minimum_size.x = 200
-		_type.tooltip_text = "The prop new props / new splines use."
-		_type.item_selected.connect(_on_type)
+		_type.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_type.clip_text = true
+		_type.tooltip_text = "The prop new props / new splines use. Click to browse them."
+		_type.pressed.connect(_open_browser)
 		add_child(_type)
+		_browser = PropBrowserDialog.new()
+		_browser.prop_chosen.connect(_on_type)
+		add_child(_browser)
 		var add := Button.new()
 		add.text = "Add .pck..."
 		add.tooltip_text = "Add a prop pack (e.g. sd_midnight_cloudy_s_prop_race_flare_01x.pck, or a city sd_midnight_cloudy_props.pck with many types) that is not in <game path>/assets/resources/prop."
@@ -94,25 +100,34 @@ func _reload_types() -> void:
 	_types = PropLibrary.types_for(Editor.race.info)
 	if _type == null: # this subtool has no "new prop" type picker; the list is still needed by the selected-spline dropdown
 		return
-	_type.clear()
 	if _types.is_empty():
-		_type.add_item("(no prop packs found)")
+		_type.text = "(no prop packs found)"
+		_type.tooltip_text = ""
 		_type.disabled = true
 		_tool.type_name = ""
 		return
 	_type.disabled = false
 	var selected := 0
 	for i in _types.size():
-		_type.add_item(_types[i].display_name())
-		_type.set_item_tooltip(i, _types[i].tooltip())
 		if _types[i].type_name == _tool.type_name:
 			selected = i
-	_type.select(selected)
 	_tool.type_name = _types[selected].type_name
+	_refresh_type_button()
 
-func _on_type(i: int) -> void:
-	if i >= 0 and i < _types.size():
-		_tool.type_name = _types[i].type_name
+func _refresh_type_button() -> void:
+	for t in _types:
+		if t.type_name == _tool.type_name:
+			_type.text = t.display_name() + "  ▾"
+			_type.tooltip_text = "The prop new props / new splines use. Click to browse them.\n" + t.tooltip()
+			return
+
+func _open_browser() -> void:
+	if not _types.is_empty():
+		_browser.popup_for(_types, _tool.type_name)
+
+func _on_type(type_name: String) -> void:
+	_tool.type_name = type_name
+	_refresh_type_button()
 
 func _on_add_pressed() -> void:
 	var dir := PropLibrary.prop_dir()

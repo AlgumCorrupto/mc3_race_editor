@@ -5,8 +5,7 @@ extends RefCounted
 ## A shortcut (ShortcutData) is a path from one road of the traffic network to another: pure geometry.
 ## The AI only drives it when its route says so: `edge <from wp> <to wp> <probability> <shortcut>`, where
 ## `shortcut` is the shortcut's index in RaceData.shortcuts and the edge joins a waypoint on the
-## shortcut's source road with one on its destination road (see RouteEdge). That edge is made by the AI
-## Path tool (RouteActions.connect_waypoints detects the shortcut from the two waypoints' roads), never
+## shortcut's source road with one on its destination road (see RouteEdge). That edge is made by the Shortcut tool's Connect subtool (RouteActions.connect_waypoints detects the shortcut from the two waypoints' roads), never
 ## by the Shortcut tool; add() only adds the shortcut (and switches existing plain edges between its roads over to it).
 
 ## A new, not yet inserted shortcut from road `source_id` to road `dest_id` along `points`
