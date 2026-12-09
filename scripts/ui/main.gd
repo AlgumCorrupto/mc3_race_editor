@@ -2,7 +2,7 @@ extends Control
 ## Application shell: menu bar, two-row toolbar, 3D viewport, right dock,
 ## status bar and all dialogs. Pure UI; state lives in the Editor autoload.
 
-enum FileId { NEW, OPEN, SAVE, SAVE_AS, BROWSE_LOC, QUIT }
+enum FileId { NEW, OPEN, SAVE, SAVE_AS, BROWSE_LOC, ZIP_RACES, QUIT }
 enum EditId { UNDO, REDO, FIX_ROAD_IDS }
 enum ViewId { FRAME_ALL, FRAME_SEL, GRID, INTERSECTIONS, ROUTES, LOAD_BOUND, ROAD_GRAPH, LANES, APPLY_OVERRIDES, GIZMO_DEPTH, TOP_DOWN, TRIGGER_GRAPH, PREVIEW_CITY, LOAD_MAP }
 enum OptId { SETTINGS }
@@ -31,6 +31,7 @@ var _open_dialog: FileDialog
 var _save_dialog: FileDialog
 var _bound_dialog: FileDialog
 var _map_dialog: FileDialog
+var _zip_dialog: FileDialog
 var _new_dialog: NewRaceDialog
 var _loc_dialog: LocBrowseDialog
 var _discard_dialog: ConfirmationDialog
@@ -104,6 +105,7 @@ func _build_layout() -> void:
 	_file_menu.add_item("Save", FileId.SAVE, KEY_S | KEY_MASK_CMD_OR_CTRL)
 	_file_menu.add_item("Save As...", FileId.SAVE_AS, KEY_S | KEY_MASK_CMD_OR_CTRL | KEY_MASK_SHIFT)
 	_file_menu.add_item("Browse Races (.loc / .locinf)...", FileId.BROWSE_LOC)
+	_file_menu.add_item("Zip Races for Sharing...", FileId.ZIP_RACES)
 	_file_menu.add_separator()
 	_file_menu.add_item("Quit", FileId.QUIT, KEY_Q | KEY_MASK_CMD_OR_CTRL)
 	_file_menu.id_pressed.connect(_on_file_menu)
@@ -269,6 +271,10 @@ func _build_dialogs() -> void:
 	_map_dialog.filters = PackedStringArray(["*.pck ; City map files (<city>.pck)"])
 	_map_dialog.file_selected.connect(func(p: String) -> void: Editor.load_map(p))
 
+	_zip_dialog = _make_file_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Zip Races (assets/tune/race)")
+	_zip_dialog.filters = PackedStringArray(["*.zip ; Zip archives"])
+	_zip_dialog.file_selected.connect(func(p: String) -> void: Editor.zip_races(p))
+
 	_discard_dialog = ConfirmationDialog.new()
 	_discard_dialog.title = "Unsaved changes"
 	_discard_dialog.dialog_text = "The race has unsaved changes."
@@ -303,6 +309,7 @@ func _on_file_menu(id: int) -> void:
 		FileId.SAVE: _do_save()
 		FileId.SAVE_AS: _popup_save_dialog()
 		FileId.BROWSE_LOC: _loc_dialog.popup_for(Editor.race)
+		FileId.ZIP_RACES: _popup_zip_dialog()
 		FileId.QUIT: _guard_unsaved(func() -> void: get_tree().quit())
 
 func _on_edit_menu(id: int) -> void:
@@ -486,6 +493,13 @@ func _do_save() -> bool:
 func _popup_save_dialog() -> void:
 	_save_dialog.current_file = Editor.race.display_name() + "." + ProjectFile.EXTENSION
 	_save_dialog.popup_centered_ratio(0.6)
+
+func _popup_zip_dialog() -> void:
+	if OverrideFile.race_dir() == "":
+		Editor.notify("Set the game path in Options > Settings first (assets/tune/race was not found).")
+		return
+	_zip_dialog.current_file = "races.zip"
+	_zip_dialog.popup_centered_ratio(0.6)
 
 func _save_as_path(path: String) -> void:
 	Editor.save_project(path)

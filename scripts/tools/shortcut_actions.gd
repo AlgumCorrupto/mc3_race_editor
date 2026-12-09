@@ -30,7 +30,10 @@ static func start_problem(source_id: int) -> String:
 	var shared := Editor.race.shared_opponent
 	if source_id < 0 or RouteView.waypoints(shared).is_empty():
 		return ""
-	if RouteView.waypoint_on_road(shared, source_id) != null:
+	var at := RouteView.waypoint_on_road(shared, source_id)
+	if at != null:
+		if RouteView.cut_off(at):
+			return "The waypoint on road %d is cut off from the start of the AI route (nothing leads to it from the start edge), so a shortcut from it would be disjoint. Connect it to the route first, or start from a waypoint that is reachable." % source_id
 		return ""
 	return "Start the shortcut on a road that is already on the AI route (a waypoint sits there): the route is one connected path. The first shortcut of a route can start anywhere."
 

@@ -188,7 +188,12 @@ func _press_connect(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 ## Why a connection cannot leave road `road_id` ("" = it can): once the route has waypoints, it has to leave one that is on it.
 func _connect_start_problem(road_id: int) -> String:
 	var opp := Editor.active_route_opponent()
-	if RouteView.waypoints(opp).is_empty() or RouteView.waypoint_on_road(opp, road_id) != null:
+	if RouteView.waypoints(opp).is_empty():
+		return ""
+	var at := RouteView.waypoint_on_road(opp, road_id)
+	if at != null:
+		if RouteView.is_shared(opp) and RouteView.cut_off(at):
+			return "The waypoint on road %d is cut off from the start of the AI route, so a connection from it would be disjoint. Start from a waypoint that is reachable from the route's start." % road_id
 		return ""
 	return "Start on an intersection that is already on the AI route (a waypoint sits there): the route is one connected path. The first connection of a route can start anywhere."
 
@@ -203,7 +208,10 @@ func _finish_connect(dst_id: int) -> void:
 	var edges_before := RouteView.edges(opp).size()
 	var edge := RouteActions.connect_waypoints(opp, from_wp, to_wp)
 	Editor.history.end_group()
-	Editor.select([edge])
+	if edge.shortcut >= 0 and edge.shortcut < Editor.race.shortcuts.size():
+		Editor.select([Editor.race.shortcuts[edge.shortcut]]) # the Edit tool then offers every shortcut subtool, not only Probability
+	else:
+		Editor.select([edge])
 	if RouteView.edges(opp).size() == edges_before:
 		Editor.notify("Road %d is already connected to road %d." % [src, dst_id])
 	else:

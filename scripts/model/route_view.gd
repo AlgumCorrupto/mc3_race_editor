@@ -151,3 +151,13 @@ static func ghost_shortcuts(opp: OpponentData) -> Array[int]:
 		if not used and reachable(opp, a, b):
 			out.append(i)
 	return out
+
+## True if waypoint `w` exists on the shared route but cannot be reached from the route's start (the targets of its start
+## edges, else its first waypoint). A shortcut / connection leaving it would hang off nothing: it would be disjoint.
+static func cut_off(w: RouteWaypoint) -> bool:
+	if w == null:
+		return false
+	var r := shared().route
+	if not r.waypoints.has(w):
+		return false
+	return not RouteMerge.reachable_set(r).has(w)

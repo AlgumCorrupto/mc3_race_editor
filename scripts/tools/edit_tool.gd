@@ -323,7 +323,8 @@ func _press(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 ## clickable along the same line, and would win. Only while no route item is selected, and only when nothing else is under the
 ## cursor (a checkpoint, prop, ... keeps its click).
 func _select_shortcut_at(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
-	if _kind == Kind.ROUTE:
+	# An unused shortcut of the edited route ("0.00 (add)") keeps its click: it adds the edge (see _select_edge_at).
+	if _kind == Kind.ROUTE and not vp.pick_hit(mb.position, func(item: Object, _h: String) -> bool: return item is GhostEntry).is_empty():
 		return false
 	var other := vp.pick_hit(mb.position, func(item: Object, _h: String) -> bool:
 		return not (item is RouteEdge or item is GhostEntry or item is RouteWaypoint or item is ShortcutData))
@@ -353,8 +354,15 @@ func _select_edge_at(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 	if hit["item"] is GhostEntry:
 		RouteActions.add_ghost(opp, hit["item"]) # an unused but connected shortcut: add its edge
 		return true
-	Editor.select([hit["item"]], mb.shift_pressed, mb.ctrl_pressed or mb.meta_pressed)
+	var picked_sc := _shortcut_of(hit["item"]) if hit["item"] is RouteEdge else null
+	Editor.select([picked_sc if picked_sc != null else hit["item"]], mb.shift_pressed, mb.ctrl_pressed or mb.meta_pressed)
 	return true
+
+## The shortcut a route edge follows, or null for a plain edge (or an index that no longer exists).
+func _shortcut_of(e: RouteEdge) -> ShortcutData:
+	if e == null or e.shortcut < 0 or e.shortcut >= Editor.race.shortcuts.size():
+		return null
+	return Editor.race.shortcuts[e.shortcut]
 
 func _press_subtool(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 	if subtool == &"":
@@ -389,6 +397,12 @@ func _press_subtool(vp: RaceViewport, mb: InputEventMouseButton) -> bool:
 		if hit_e.is_empty():
 			return false # not on an edge: normal click-to-select
 		var edge: RouteEdge = hit_e["item"]
+		var edge_sc := _shortcut_of(edge)
+		if edge_sc != null:
+			# The edge follows a shortcut: its click target is the shortcut's own path. Select the SHORTCUT (all its subtools,
+			# Probability included) instead of the bare edge, which only offers Probability.
+			Editor.select([edge_sc], mb.shift_pressed, mb.ctrl_pressed or mb.meta_pressed)
+			return _press_shortcut(vp, mb)
 		Editor.select([edge], mb.shift_pressed, mb.ctrl_pressed or mb.meta_pressed)
 		if not Editor.is_selected(edge):
 			return true

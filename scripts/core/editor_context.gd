@@ -164,6 +164,20 @@ func export_to_loc(p: Dictionary) -> bool:
 	status.emit(msg)
 	return true
 
+## Zip the game's race folder (assets/tune/race) to `path`, to share custom races with online peers.
+func zip_races(path: String) -> bool:
+	var dir := OverrideFile.race_dir()
+	if dir == "":
+		status.emit("Set the game path in Options > Settings first (assets/tune/race was not found).")
+		return false
+	if path.get_extension().to_lower() != "zip":
+		path += ".zip"
+	if not RaceZip.pack(dir, path):
+		status.emit(RaceZip.last_error)
+		return false
+	status.emit("Zipped %d race file(s) to %s - peers unzip it into assets/tune (it contains the race folder)" % [RaceZip.last_count, path])
+	return true
+
 ## Import a race listed in <city>.loc: loads <city>/<mode>/<difficulty>/<name>.rac and takes its world
 ## settings (time, weather, densities, cops...) from the city's .locinf, which the game reads, rather than
 ## from a .rinf. The result is an unsaved import (Save As keeps it as a project).

@@ -555,10 +555,12 @@ func _draw_route_set(lines: ImmediateMesh, wps: Array[RouteWaypoint], edges: Arr
 		if e.shortcut < 0 and not ends.is_empty(): # edges that follow a Shortcut draw nothing: the shortcut's dotted line is already there
 			_conveyor.add_edge(ends[0], ends[1], ec) # no polyline: arrows flow along the edge instead
 		if proxies:
-			# An edge that follows a shortcut is clicked / labelled on the shortcut's path (its dotted line),
-			# so it never overlaps a straight leg between the same two waypoints.
-			for i in range(1, path.size()):
-				_edge_proxy(e, path[i - 1], path[i])
+			# An edge that follows a shortcut has NO hitbox: its path is the shortcut's own dotted line, and a click
+			# there must select the SHORTCUT (all its subtools), never the bare edge (Probability only). Only
+			# straight legs between two waypoints are clickable edges. The label below is still drawn on the path.
+			if e.shortcut < 0 or e.shortcut >= Editor.race.shortcuts.size():
+				for i in range(1, path.size()):
+					_edge_proxy(e, path[i - 1], path[i])
 			if _edge_labels_on() and not RouteActions.probability_locked(e): # start edges have no probability
 				var text := "%.2f" % e.probability if e.to != null else "%.2f -> end" % e.probability
 				_edge_label(path, text, ec)

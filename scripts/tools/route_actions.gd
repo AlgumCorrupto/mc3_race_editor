@@ -165,7 +165,9 @@ static func connect_waypoints(opp: OpponentData, from: RouteWaypoint, to: RouteW
 ## The very first edge leaving a waypoint gets 1.0.
 static func add_ghost(opp: OpponentData, g: GhostEntry) -> RouteEdge:
 	var e := connect_waypoints(opp, g.from, g.to, g.shortcut, false)
-	Editor.select([e])
+	# Select the SHORTCUT the new edge follows (all its subtools), not the bare edge (Probability only).
+	var sc: ShortcutData = Editor.race.shortcuts[g.shortcut] if g.shortcut >= 0 and g.shortcut < Editor.race.shortcuts.size() else null
+	Editor.select([sc if sc != null else e])
 	if e.probability == 0.0:
 		Editor.notify("Added the edge of shortcut %d with probability 0.00; the other edges were left as they were. Set it below (Normalize makes them add up to 1)." % g.shortcut)
 	return e
