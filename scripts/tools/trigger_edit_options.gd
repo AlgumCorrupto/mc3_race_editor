@@ -1,5 +1,5 @@
 class_name TriggerEditOptions
-extends HBoxContainer
+extends VBoxContainer
 ## Row 3 of the Edit tool while a trigger line is selected: its properties. Values are written
 ## with SetPropertyCommand, so they are undoable (scrubbing a spin box merges into one step).
 ##
@@ -7,6 +7,9 @@ extends HBoxContainer
 ## OpponentTriggered -2 / 0, flag 1, randomness 1 or 0.5, min / max -1), so they are plain
 ## numbers with the file's own names. The events of the trigger are listed by count only for now;
 ## editing them is part of the scripted events work (see docs/SCRIPTED_EVENTS.md).
+##
+## Two lines (identity + TriggerBy, then randomness / min / max / buttons) so nothing is pushed off the
+## right edge of the scrolling options row, where the Max box used to be hidden.
 
 var _label: Label
 var _flag: SpinBox
@@ -20,34 +23,42 @@ var _events: Label
 var _building := false
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 2)
+	var top := _row()
+	var bottom := _row()
 	_label = Label.new()
-	add_child(_label)
-	_flag = _spin("Flag", -9999.0, 9999.0, 1.0, "The number after the two points of the Line entry.", _on_flag)
-	_player = _spin("Player", -99.0, 99.0, 1.0, "TriggerBy: PlayerTriggered", _on_player)
-	_opponent = _spin("Opponent", -99.0, 99.0, 1.0, "TriggerBy: OpponentTriggered", _on_opponent)
-	_reset_prop = _spin("Reset prop", -99.0, 99.0, 1.0, "TriggerBy: ResetProp", _on_reset_prop)
-	_randomness = _spin("Randomness", 0.0, 1.0, 0.01, "Randomness: chance (0 to 1) that the trigger fires when crossed; sample races mostly use 0.25 to 1.", _on_randomness)
-	_min_triggered = _spin("Min", -1.0, 9999.0, 1.0, "MinTriggered (-1 as in the sample races).", _on_min_triggered)
-	_max_triggered = _spin("Max", -1.0, 9999.0, 1.0, "MaxTriggered (-1 as in the sample races).", _on_max_triggered)
+	top.add_child(_label)
+	_flag = _spin(top, "Flag", -9999.0, 9999.0, 1.0, "The number after the two points of the Line entry.", _on_flag)
+	_player = _spin(top, "Player", -99.0, 99.0, 1.0, "TriggerBy: PlayerTriggered", _on_player)
+	_opponent = _spin(top, "Opponent", -99.0, 99.0, 1.0, "TriggerBy: OpponentTriggered", _on_opponent)
+	_reset_prop = _spin(top, "Reset prop", -99.0, 99.0, 1.0, "TriggerBy: ResetProp", _on_reset_prop)
+	_randomness = _spin(bottom, "Randomness", 0.0, 1.0, 0.01, "Randomness: chance (0 to 1) that the trigger fires when crossed; sample races mostly use 0.25 to 1.", _on_randomness)
+	_min_triggered = _spin(bottom, "Min triggered", -1.0, 9999.0, 1.0, "MinTriggered (-1 as in the sample races).", _on_min_triggered)
+	_max_triggered = _spin(bottom, "Max triggered", -1.0, 9999.0, 1.0, "MaxTriggered (-1 as in the sample races).", _on_max_triggered)
 	_events = Label.new()
 	_events.modulate = Color(1, 1, 1, 0.65)
-	add_child(_events)
-	add_child(SnapCheckBox.new())
+	bottom.add_child(_events)
+	bottom.add_child(SnapCheckBox.new())
 	var del := Button.new()
 	del.text = "Delete"
 	del.pressed.connect(TriggerActions.delete_selected)
-	add_child(del)
+	bottom.add_child(del)
 	Editor.selection_changed.connect(_refresh)
 	Editor.race_replaced.connect(_refresh)
 	_refresh()
 	set_process(true)
 
-func _spin(title: String, lo: float, hi: float, step: float, tip: String, handler: Callable) -> SpinBox:
+func _row() -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	add_child(r)
+	return r
+
+func _spin(parent: Control, title: String, lo: float, hi: float, step: float, tip: String, handler: Callable) -> SpinBox:
 	var l := Label.new()
 	l.text = title
 	l.tooltip_text = tip
-	add_child(l)
+	parent.add_child(l)
 	var s := SpinBox.new()
 	s.min_value = lo
 	s.max_value = hi
@@ -55,7 +66,7 @@ func _spin(title: String, lo: float, hi: float, step: float, tip: String, handle
 	s.tooltip_text = tip
 	s.custom_minimum_size.x = 80
 	s.value_changed.connect(handler)
-	add_child(s)
+	parent.add_child(s)
 	return s
 
 func _process(_delta: float) -> void:

@@ -253,7 +253,8 @@ func _make_thumb(e: _Entry) -> void:
 	svp.add_child(pivot)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _material()
+	if mesh.get_surface_count() == 0 or mesh.surface_get_material(0) == null:
+		mi.material_override = _material() # no decoded materials: the plain tint
 	mi.transform = Transform3D(fix, -(fix * aabb.get_center())) # centred on the pivot, so it turns about its middle
 	pivot.add_child(mi)
 

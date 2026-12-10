@@ -10,35 +10,32 @@ func _init() -> void:
 	_out = a[2]
 	var dist := float(a[3]) if a.size() > 3 else 140.0
 	var elev := float(a[4]) if a.size() > 4 else 35.0
-	# find a target position: first placement of a mesh whose name contains `part`
 	var d := FileAccess.get_file_as_bytes(path)
 	var cf := CityFile.new()
 	cf._ppf_path = PpfTextures.find_pair(path)
-	var parsed := cf._parse(d)
+	var map := cf._load(d)
+	# target: the first placement of a type whose name contains `part`
 	var target := Vector3.ZERO
 	var found := false
-	for m in parsed:
-		if String(m["name"]).contains(part):
-			var vs: PackedVector3Array = m["verts"]
-			var xf: Transform3D = (m["instances"] as Array)[0]
-			var c := Vector3.ZERO
-			for v in vs: c += v
-			c /= maxf(vs.size(), 1)
-			target = xf * c
+	for pl in cf._placements:
+		if String(pl[0]).contains(part):
+			target = (pl[1] as Transform3D).origin
 			found = true
 			break
 	print("target ", found, " ", target)
-	var cf2 := CityFile.new()
-	cf2._ppf_path = PpfTextures.find_pair(path)
-	var map := cf2._load(d)
 	var root := Node3D.new()
 	for me in map.meshes:
 		var mi := MeshInstance3D.new()
 		mi.mesh = me
 		root.add_child(mi)
+	if map.sky_mesh != null:
+		var sky := MeshInstance3D.new()
+		sky.mesh = map.sky_mesh
+		sky.custom_aabb = AABB(Vector3(-1e7, -1e7, -1e7), Vector3(2e7, 2e7, 2e7))
+		root.add_child(sky)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.12, 0.13, 0.17)
+	env.background_color = map.sky_clear_color if map.has_sky_clear_color else Color(0.12, 0.13, 0.17)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)

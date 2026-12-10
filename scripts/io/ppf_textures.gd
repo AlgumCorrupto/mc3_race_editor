@@ -8,7 +8,7 @@ extends RefCounted
 ## Texture object (rmcTexturePS2) = first level descriptor (TEX0) at +16 minus 16: +72 holds one 12-byte location entry
 ## per mip level (pointer in the .pck | 0, offset in page, (dictionary << 23) | page). Palette follows the last level.
 ## Indices are GS-swizzled (8 bpp: PSMT8, 4 bpp: PSMT4); CLUT of 256 colours uses the CSM1 permutation; alpha is 0..128.
-## Rows stay in file order (row 0 = v 0), exactly like CityFile's thumbnails, so UVs are used unchanged.
+## Rows stay in file order (row 0 = v 0, which is also row 0 of a Godot Image), so UVs are used unchanged.
 ## Safe to use from a worker thread.
 
 const ALLOC_HDR := 144
@@ -89,20 +89,23 @@ static func find_pair(pck_path: String) -> String:
 	return dir.path_join(best) if best != "" else ""
 
 ## Read the .ppf and index the texture descriptors of `pck` (the city file's bytes). false = unusable pair.
+## An empty `ppf_path` indexes the .pck alone: only the textures stored inside it (sky strips etc.) can be decoded.
 func load_pair(pck: PackedByteArray, ppf_path: String) -> bool:
-	_ppf = FileAccess.get_file_as_bytes(ppf_path)
-	if _ppf.size() < 64 or _ppf.decode_u32(0) != PPF_MAGIC:
-		_ppf = PackedByteArray()
-		return false
 	_pck = pck
 	_ptr_base = _pck.decode_u32(0)
 	_pages.clear()
-	var count := _ppf.decode_u32(4)
-	for i in count:
-		if 12 + 4 * i + 4 > _ppf.size():
-			break
-		var v := _ppf.decode_u32(12 + 4 * i)
-		_pages.append([(v & 0x7FFFF) * SECTOR, (v >> 20) * SECTOR])
+	_ppf = PackedByteArray()
+	if ppf_path != "":
+		_ppf = FileAccess.get_file_as_bytes(ppf_path)
+		if _ppf.size() < 64 or _ppf.decode_u32(0) != PPF_MAGIC:
+			_ppf = PackedByteArray()
+			return false
+		var count := _ppf.decode_u32(4)
+		for i in count:
+			if 12 + 4 * i + 4 > _ppf.size():
+				break
+			var v := _ppf.decode_u32(12 + 4 * i)
+			_pages.append([(v & 0x7FFFF) * SECTOR, (v >> 20) * SECTOR])
 	_collect_descriptors()
 	return not chains.is_empty()
 
@@ -204,7 +207,10 @@ static func _alpha_ok(buf: PackedByteArray, a: int, sz: int) -> bool:
 			return false
 	return true
 
-## [Image (RGBA8), has_alpha, soft_alpha] of a texture object, or null when it cannot be decoded.
+## [Image (RGBA8), has_alpha, soft_alpha] of a texture object, or null when its pixels cannot be located.
+## Follows mc3_extract_textures.extract (base mip level only): palette after the last level (alpha 0..128 -> *2; an all-zero
+## alpha channel is an unused byte, so opaque), CSM1 permutation for 256 colours. When there is no usable palette the raw
+## indices are returned as a grey image, like the Python extractor's idx_*.png.
 func decode(obj: int) -> Variant:
 	var chain: Array = chains.get(obj, [])
 	if chain.is_empty():
@@ -223,19 +229,19 @@ func decode(obj: int) -> Variant:
 		if _alpha_ok(lbuf, cand, palsz):
 			pal_at = cand
 			break
-	if pal_at < 0:
-		return null
-	var pal := lbuf.slice(pal_at, pal_at + palsz)
-	if ncol == 256:
-		pal = _csm1(pal)
-	var max_a := 0
-	for i in ncol:
-		var a := mini(255, int(pal[4 * i + 3]) * 2)
-		pal[4 * i + 3] = a
-		max_a = maxi(max_a, a)
-	if max_a == 0:
+	var pal := PackedByteArray()
+	if pal_at >= 0:
+		pal = lbuf.slice(pal_at, pal_at + palsz)
+		if ncol == 256:
+			pal = _csm1(pal)
+		var max_a := 0
 		for i in ncol:
-			pal[4 * i + 3] = 255 # an unused alpha byte, not a cut-out
+			var a := mini(255, int(pal[4 * i + 3]) * 2)
+			pal[4 * i + 3] = a
+			max_a = maxi(max_a, a)
+		if max_a == 0:
+			for i in ncol:
+				pal[4 * i + 3] = 255 # an unused alpha byte, not a cut-out
 	var lvl: Dictionary = chain[0]
 	var loc: Array = locs[0]
 	var src: PackedByteArray = _pck if int(loc[0]) == 0 else _ppf
@@ -249,13 +255,24 @@ func decode(obj: int) -> Variant:
 	var n := w * h
 	var out := PackedByteArray()
 	out.resize(n * 4)
+	var usable := pal_at >= 0
+	if usable:
+		for i in n:
+			if int(idx[i]) >= ncol:
+				usable = false
+				break
+	if not usable:
+		for i in n:
+			var g: int = idx[i]
+			out[4 * i] = g
+			out[4 * i + 1] = g
+			out[4 * i + 2] = g
+			out[4 * i + 3] = 255
+		return [Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, out), false, false]
 	var has_alpha := false
 	var soft := false
 	for i in n:
-		var ix: int = idx[i]
-		if ix >= ncol:
-			return null
-		var p := ix * 4
+		var p: int = int(idx[i]) * 4
 		var o := i * 4
 		out[o] = pal[p]
 		out[o + 1] = pal[p + 1]

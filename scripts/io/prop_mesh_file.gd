@@ -2,6 +2,11 @@ class_name PropMeshFile
 extends RefCounted
 ## Geometry of a race prop pack (`*_s_prop_race_*.pck`) as a Godot mesh.
 ##
+## load_mesh*() now decode with PropModelParser (textured, one surface per shader, UVs and normals; see there and
+## docs/PROP_FORMAT.md). The decoder below (`_load_legacy_at`, positions only, flat shaded) is kept for two reasons:
+## it is the fallback when a model does not follow the layout PropModelParser expects, and `_read_block` is still
+## used by VaPack for vehicle pieces. What follows describes that older reader and the container layout.
+##
 ## Layout (checked on the four sample packs: rstar, flare, dirtramp, bulldoze; every region's vertex
 ## count matches the one its block list declares, and the bounds are sane: bulldozer 5 x 3 x 2.6 m):
 ##   file: u32 base address at 0, objects from 0x80; pointers are `value - base + 0x80`.
@@ -15,36 +20,56 @@ extends RefCounted
 ## mc3_view.py (mc3-znx-tools); only meshes that follow this layout load, anything else returns null.
 
 ## Bump when load_mesh() would return a different mesh for the same pack: it invalidates PropCache entries.
-const DECODER_VERSION := 1
+const DECODER_VERSION := 2 ## 2: PropModelParser (UVs, normals, textures, correct strip restarts)
 const TYPE_OBJECT := 0x90
 const MODEL_POINTER := 180
+const SHADER_GROUP_POINTER := 184 ## in the type object: the pack's shader group
 const DEFAULT_SCALE := 1.0 / 8192.0
 
 ## VIF UNPACK formats (low nibble of the command): components per element, bits per component.
 const _COMPS := {0: 1, 1: 1, 2: 1, 4: 2, 5: 2, 6: 2, 8: 3, 9: 3, 10: 3, 12: 4, 13: 4, 14: 4, 15: 4}
 const _BITS := {0: 32, 1: 16, 2: 8, 4: 32, 5: 16, 6: 8, 8: 32, 9: 16, 10: 8, 12: 32, 13: 16, 14: 8, 15: 16}
 
-## Flat-shaded mesh of the whole prop, or null when the pack does not hold geometry in this layout.
+## Mesh of the whole prop (one surface per shader, textured when the pack's textures can be decoded), or null when the
+## pack does not hold geometry in the known layout.
 static func load_mesh(path: String) -> ArrayMesh:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return null
 	var d := f.get_buffer(f.get_length())
 	f.close()
-	return load_mesh_bytes(d)
+	return load_mesh_bytes(d, _type_name_of(path))
 
-## Same, from the bytes of a single-prop pack (type object at 0x90).
-static func load_mesh_bytes(d: PackedByteArray) -> ArrayMesh:
+## Same, from the bytes of a single-prop pack (type object at 0x90, its shader group pointer at +184).
+static func load_mesh_bytes(d: PackedByteArray, type_name: String = "") -> ArrayMesh:
 	if d.size() < TYPE_OBJECT + MODEL_POINTER + 4:
 		return null
 	var base := d.decode_u32(0)
 	var model := _off(d, base, d.decode_u32(TYPE_OBJECT + MODEL_POINTER), 24)
 	if model < 0:
 		return null
-	return load_mesh_at(d, model)
+	var ctx := PropPackContext.create(d, d.decode_u32(TYPE_OBJECT + SHADER_GROUP_POINTER))
+	return load_mesh_at(d, model, ctx, type_name)
 
 ## Same, for the model at file offset `model` of the image `d` (a city props pack holds many models, see PropPackSplitter).
-static func load_mesh_at(d: PackedByteArray, model: int) -> ArrayMesh:
+## `ctx` supplies the materials (shader group + embedded textures); without one the surfaces have none.
+static func load_mesh_at(d: PackedByteArray, model: int, ctx: PropPackContext = null, type_name: String = "") -> ArrayMesh:
+	var decoded := PropModelParser.parse_model(d, model)
+	if not decoded.is_empty():
+		var materials := Callable()
+		if ctx != null:
+			materials = func(c: PropModel.Chunk) -> Material: return ctx.material_for(c.shader, type_name)
+		return decoded.build_mesh(materials)
+	return _load_legacy_at(d, model)
+
+## The pack's type name for a file named `<city>_<time>_<weather>_<type>.pck` ("" when it cannot be told).
+static func _type_name_of(path: String) -> String:
+	var base := path.get_file().get_basename()
+	var i := base.find("_prop_")
+	return base.substr(i - 1) if i > 0 else ""
+
+## The older, positions-only decoder: flat-shaded mesh of the whole prop from the VIF blocks (see the header).
+static func _load_legacy_at(d: PackedByteArray, model: int) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	for blk in model_blocks(d, d.decode_u32(0), model):

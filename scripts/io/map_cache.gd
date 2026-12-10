@@ -6,7 +6,7 @@ extends RefCounted
 ## cache version) still matches. `Clear cache` in the options removes these files too (all *.scn).
 ## Safe to call from a worker thread.
 
-const CACHE_VERSION := 9 # 9: S3TC textures, file not compressed
+const CACHE_VERSION := 11 # 11: sky dome + clear colour; 10: city reader rewritten after mc3_extract_models.py
 const DIR := "user://cache"
 
 ## `city` is the cache key: the map's file name without extension (e.g. "sd_dusk_rainy"), since one city has a
@@ -51,6 +51,11 @@ static func try_load(city: String, stamp: String) -> CityMap:
 				if cm == null or cm.mesh == null:
 					continue
 				var am := cm.mesh as ArrayMesh
+				if cm.name == &"sky":
+					map.sky_mesh = am
+					map.has_sky_clear_color = cm.get_meta("has_clear", false)
+					map.sky_clear_color = cm.get_meta("clear", Color.BLACK)
+					continue
 				map.meshes.append(am)
 				map.aabb = am.get_aabb() if map.meshes.size() == 1 else map.aabb.merge(am.get_aabb())
 			map.mesh = map.meshes[0]
@@ -87,6 +92,14 @@ static func save(city: String, stamp: String, map: CityMap) -> bool:
 			mi.set_meta("textures", map.texture_count)
 		root.add_child(mi)
 		mi.owner = root
+	if map.sky_mesh != null:
+		var sky := MeshInstance3D.new()
+		sky.name = "sky"
+		sky.mesh = map.sky_mesh
+		sky.set_meta("has_clear", map.has_sky_clear_color)
+		sky.set_meta("clear", map.sky_clear_color)
+		root.add_child(sky)
+		sky.owner = root
 	var packed := PackedScene.new()
 	var ok := packed.pack(root) == OK
 	root.free()
@@ -101,7 +114,10 @@ static func save(city: String, stamp: String, map: CityMap) -> bool:
 ## cannot be compressed (too small, no compressor in this build) is kept as it is.
 static func _compress_textures(map: CityMap) -> void:
 	var done := {} ## original ImageTexture -> replacement
-	for am in map.meshes:
+	var all: Array = map.meshes.duplicate()
+	if map.sky_mesh != null:
+		all.append(map.sky_mesh)
+	for am: ArrayMesh in all:
 		for s in am.get_surface_count():
 			var m := am.surface_get_material(s) as ShaderMaterial
 			if m == null:

@@ -27,12 +27,15 @@ var image := PackedByteArray() ## whole city props pack (shared by all its types
 var model: int = -1 ## offset of the model inside `image`
 var span_start: int = 0 ## the type's own part of `image`
 var span_end: int = 0
+var context: PropPackContext ## shader group + embedded textures of the image (shared by the types of one pack), or null
+var category: int = -1 ## prop class of the records that use this type in a city props pack (-1: none / unknown)
 
 var _mesh: ArrayMesh
 var _mesh_tried := false
 var _details_loaded := false
 
-## The prop's geometry (see PropMeshFile), loaded once per run; null if the pack has none in the known layout.
+## The prop's geometry (see PropMeshFile): one surface per shader, with its materials (textures embedded in the pack);
+## loaded once per run; null if the pack has none in the known layout.
 ## Decoding is cached on disk as a .scn (PropCache), so after the first time the pack is not decoded again.
 func get_mesh() -> ArrayMesh:
 	if not _mesh_tried:
@@ -41,7 +44,7 @@ func get_mesh() -> ArrayMesh:
 		if not cached.is_empty():
 			_mesh = cached["mesh"]
 		else:
-			_mesh = PropMeshFile.load_mesh_at(image, model) if is_from_image() else PropMeshFile.load_mesh(path)
+			_mesh = PropMeshFile.load_mesh_at(image, model, context, type_name) if is_from_image() else PropMeshFile.load_mesh(path)
 			PropCache.save(path, _mesh, source_path)
 	return _mesh
 
@@ -50,8 +53,10 @@ func is_from_image() -> bool:
 	return source_path != ""
 
 ## A type of a city props pack. `image` is the whole pack, `model` the model's offset, `start`..`end` the type's span.
-static func from_image(source: String, pfx: String, type: String, img: PackedByteArray, model_off: int, start: int, end: int) -> PropTypeFile:
+static func from_image(source: String, pfx: String, type: String, img: PackedByteArray, model_off: int, start: int, end: int, ctx: PropPackContext = null, cat: int = -1) -> PropTypeFile:
 	var t := PropTypeFile.new()
+	t.context = ctx
+	t.category = cat
 	t.source_path = source
 	t.prefix = pfx
 	t.type_name = type

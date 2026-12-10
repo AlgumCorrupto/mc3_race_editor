@@ -692,7 +692,8 @@ func _prop_gizmo(lines: ImmediateMesh, p: PropData) -> void:
 		box = Transform3D(fix, Vector3.ZERO) * mesh.get_aabb()
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
-		mi.material_override = _prop_material(c)
+		if Editor.is_selected(p) or not _has_own_materials(mesh):
+			mi.material_override = _prop_material(c) # the selection tint; otherwise the pack's own textured materials
 		mi.transform = Transform3D(b * fix, p.position)
 		add_child(mi)
 	var selected := Editor.is_selected(p)
@@ -763,7 +764,8 @@ func _spline_gizmo(lines: ImmediateMesh, sp: PropSplineData) -> void:
 			mm.set_instance_transform(i, Transform3D(places[i].basis * fix, places[i].origin))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = _prop_material(c)
+		if selected or not _has_own_materials(mesh):
+			mmi.material_override = _prop_material(c)
 		add_child(mmi)
 		return
 	# No geometry (pack not found / not decodable): a placeholder box at every prop
@@ -776,6 +778,10 @@ func _spline_gizmo(lines: ImmediateMesh, sp: PropSplineData) -> void:
 					var j: int = i | bit
 					var b := t.origin + t.basis * (box.position + box.size * Vector3((j >> 2) & 1, (j >> 1) & 1, j & 1))
 					_line(lines, a, b, c)
+
+## True when the prop mesh carries the materials decoded from its pack (PropMeshFile), so it is drawn textured.
+func _has_own_materials(mesh: ArrayMesh) -> bool:
+	return mesh.get_surface_count() > 0 and mesh.surface_get_material(0) != null
 
 func _prop_material(c: Color) -> StandardMaterial3D:
 	if not _prop_mats.has(c):

@@ -54,14 +54,21 @@ func _ready() -> void:
 	row1.add_child(_warn)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.custom_minimum_size.x = 0
 	row1.add_child(spacer)
 	var help := Label.new()
 	help.text = "Drag a dot onto the other side to connect. Click the x on an event (or right click it) to remove it."
 	help.modulate = Color(1, 1, 1, 0.55)
+	help.tooltip_text = help.text
+	help.clip_text = true # shrinks (with an ellipsis) instead of forcing the panel wider
+	help.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help.mouse_filter = Control.MOUSE_FILTER_STOP
 	row1.add_child(help)
 
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 8)
+	# Wraps onto a second line in a narrow dock (a plain HBox pushed Max and Delete off the edge).
+	var row2 := HFlowContainer.new()
+	row2.add_theme_constant_override("h_separation", 8)
+	row2.add_theme_constant_override("v_separation", 2)
 	add_child(row2)
 	_sel_label = Label.new()
 	row2.add_child(_sel_label)
@@ -69,9 +76,9 @@ func _ready() -> void:
 	_timer = _spin(row2, 0.0, 99999.0, 0.1, "The `Timer` entry of a timed trigger (the unit is not confirmed).", _on_timer)
 	_label(row2, "Randomness", "Randomness: chance (0 to 1) that the trigger fires when crossed; sample races mostly use 0.25 to 1.")
 	_randomness = _spin(row2, 0.0, 1.0, 0.01, "Randomness: chance (0 to 1) that the trigger fires when crossed; sample races mostly use 0.25 to 1.", _on_randomness)
-	_label(row2, "Min", "MinTriggered (-1 as in the sample races).")
+	_label(row2, "Min triggered", "MinTriggered (-1 as in the sample races).")
 	_min = _spin(row2, -1.0, 9999.0, 1.0, "MinTriggered (-1 as in the sample races).", _on_min)
-	_label(row2, "Max", "MaxTriggered (-1 as in the sample races).")
+	_label(row2, "Max triggered", "MaxTriggered (-1 as in the sample races).")
 	_max = _spin(row2, -1.0, 9999.0, 1.0, "MaxTriggered (-1 as in the sample races).", _on_max)
 	_delete = Button.new()
 	_delete.text = "Delete"
