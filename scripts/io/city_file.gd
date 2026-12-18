@@ -1329,7 +1329,9 @@ func _build_sky(city: int) -> ArrayMesh:
 			m.set_shader_parameter("tex0", _image_texture(tid))
 			# layer 0 is the sky itself; later layers are clouds, cut out by the picture's alpha
 			m.set_shader_parameter("alpha_mode", 1 if li > 0 and bool(_textures[tid - 1]["has_alpha"]) else 0)
-			m.render_priority = li
+			# The dome is a transparent-pass object that never writes depth, so it must be drawn before everything else
+			# (gizmos, checkpoint beams/beacons at priority 0..10). Otherwise it is sorted by distance and can paint over them.
+			m.render_priority = -100 + li
 			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 			_stat("sky_chunks")
 	if mesh.get_surface_count() == 0:

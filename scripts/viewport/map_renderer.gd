@@ -34,6 +34,12 @@ func _rebuild() -> void:
 		_sky.name = "Sky"
 		_sky.mesh = map.sky_mesh
 		_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The dome is a transparent-pass object that never writes depth, so it has to be drawn before every other
+		# transparent thing (checkpoint beams/beacons, gizmos). Set here, not in CityFile, so a cached map is fixed too.
+		for s in map.sky_mesh.get_surface_count():
+			var sm := map.sky_mesh.surface_get_material(s)
+			if sm != null:
+				sm.render_priority = -100 + s  # surfaces are added sky layer first, then clouds
 		# The shader moves the dome to the camera, wherever that is: its box at the origin must never be culled.
 		_sky.custom_aabb = AABB(Vector3(-1e7, -1e7, -1e7), Vector3(2e7, 2e7, 2e7))
 		add_child(_sky)
